@@ -1,0 +1,6 @@
+=== parts/bracket.py ===
+Traceback (most recent call last):
+  File "/home/user/cadwatch-demo/parts/bracket.py", line 20, in <module>
+    hole(8, 8, hole_d),
+               ^^^^^^
+NameError: name 'hole_d' is not defined. Did you mean: 'hole'?

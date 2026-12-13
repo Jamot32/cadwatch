@@ -1,0 +1,229 @@
+{
+  "seq": 11,
+  "created_at": "2026-01-01T12:00:20.126Z",
+  "status": "ok",
+  "duration_ms": 126,
+  "trigger": {
+    "kind": "demo",
+    "files": [
+      "parts/bracket.py"
+    ],
+    "commit": null
+  },
+  "geometry_changed": true,
+  "part_count": 2,
+  "changed_parts": [
+    "bracket",
+    "motor"
+  ],
+  "step_count": 4,
+  "note": "Raising the motor axis from 25 to 31 mm so the belt lines up with the idler at the other end. The wall grows to 54 mm to keep the bolt square on it.",
+  "error_summary": null,
+  "diffstat": {
+    "added": 2,
+    "removed": 2
+  },
+  "parts": [
+    {
+      "name": "bracket",
+      "entry": "parts/bracket.py",
+      "hash": "9151bdf0d8b631fc628d86a3453e309f3aae1320942d071f7d5bb753e47acf26",
+      "url": "/api/blobs/9151bdf0d8b631fc628d86a3453e309f3aae1320942d071f7d5bb753e47acf26.glb",
+      "color": "#d9a441",
+      "changed": true,
+      "stale": false,
+      "stats": {
+        "triangles": 2104,
+        "bbox_mm": {
+          "min": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "max": [
+            80.0,
+            60.0,
+            59.0
+          ]
+        },
+        "volume_mm3": 36479.94875236974,
+        "watertight": true
+      }
+    },
+    {
+      "name": "motor",
+      "entry": "parts/bracket.py",
+      "hash": "6349c87d854f837425bdbc24c7b4432467fbd1c556c263b72b45fe5df01896dd",
+      "url": "/api/blobs/6349c87d854f837425bdbc24c7b4432467fbd1c556c263b72b45fe5df01896dd.glb",
+      "color": "#5b6270",
+      "changed": true,
+      "stale": false,
+      "stats": {
+        "triangles": 396,
+        "bbox_mm": {
+          "min": [
+            19.0,
+            33.0,
+            15.0
+          ],
+          "max": [
+            61.0,
+            99.0,
+            57.0
+          ]
+        },
+        "volume_mm3": 71787.99039264499,
+        "watertight": true
+      }
+    }
+  ],
+  "steps": [
+    {
+      "index": 0,
+      "label": "base plate",
+      "entry": "parts/bracket.py",
+      "parts": [
+        {
+          "name": "part",
+          "entry": "parts/bracket.py",
+          "hash": "9d2b11a9fbb2a07e2b274158cdaef77cb449f29b66a1d83f2c2e205c691e10d3",
+          "url": "/api/blobs/9d2b11a9fbb2a07e2b274158cdaef77cb449f29b66a1d83f2c2e205c691e10d3.glb",
+          "color": null,
+          "changed": false,
+          "stale": false,
+          "stats": {
+            "triangles": 12,
+            "bbox_mm": {
+              "min": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "max": [
+                80.0,
+                60.0,
+                5.0
+              ]
+            },
+            "volume_mm3": 24000.0,
+            "watertight": true
+          }
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "label": "mounting holes",
+      "entry": "parts/bracket.py",
+      "parts": [
+        {
+          "name": "part",
+          "entry": "parts/bracket.py",
+          "hash": "d545cba09c9e6667635c5f76af711b5301be2a8af268d4293a4c63d63717f9a0",
+          "url": "/api/blobs/d545cba09c9e6667635c5f76af711b5301be2a8af268d4293a4c63d63717f9a0.glb",
+          "color": null,
+          "changed": false,
+          "stale": false,
+          "stats": {
+            "triangles": 1048,
+            "bbox_mm": {
+              "min": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "max": [
+                80.0,
+                60.0,
+                5.0
+              ]
+            },
+            "volume_mm3": 22635.579637909424,
+            "watertight": true
+          }
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "label": "upright",
+      "entry": "parts/bracket.py",
+      "parts": [
+        {
+          "name": "part",
+          "entry": "parts/bracket.py",
+          "hash": "8d64d9098da7b7abbba75f5526654101e173fdaca363de175c19f743dae974c0",
+          "url": "/api/blobs/8d64d9098da7b7abbba75f5526654101e173fdaca363de175c19f743dae974c0.glb",
+          "color": null,
+          "changed": false,
+          "stale": false,
+          "stats": {
+            "triangles": 2088,
+            "bbox_mm": {
+              "min": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "max": [
+                80.0,
+                60.0,
+                59.0
+              ]
+            },
+            "volume_mm3": 34079.94875236974,
+            "watertight": true
+          }
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "label": "ribs",
+      "entry": "parts/bracket.py",
+      "parts": [
+        {
+          "name": "part",
+          "entry": "parts/bracket.py",
+          "hash": "9151bdf0d8b631fc628d86a3453e309f3aae1320942d071f7d5bb753e47acf26",
+          "url": "/api/blobs/9151bdf0d8b631fc628d86a3453e309f3aae1320942d071f7d5bb753e47acf26.glb",
+          "color": null,
+          "changed": false,
+          "stale": false,
+          "stats": {
+            "triangles": 2104,
+            "bbox_mm": {
+              "min": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "max": [
+                80.0,
+                60.0,
+                59.0
+              ]
+            },
+            "volume_mm3": 36479.94875236974,
+            "watertight": true
+          }
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "path": "parts/bracket.py",
+      "status": "modified",
+      "hash": "3220ea6e31a0f081c4fb3a742e83732484005efecf59a96c6010d4287239cbdc"
+    }
+  ],
+  "notes": [
+    {
+      "at": "2026-01-01T12:00:20.000Z",
+      "author": "agent",
+      "text": "Raising the motor axis from 25 to 31 mm so the belt lines up with the idler at the other end. The wall grows to 54 mm to keep the bolt square on it."
+    }
+  ],
+  "error": null
+}

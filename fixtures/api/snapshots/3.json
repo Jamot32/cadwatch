@@ -1,0 +1,69 @@
+{
+  "seq": 3,
+  "created_at": "2026-01-01T12:00:04.110Z",
+  "status": "ok",
+  "duration_ms": 110,
+  "trigger": {
+    "kind": "demo",
+    "files": [
+      "parts/bracket.py"
+    ],
+    "commit": null
+  },
+  "geometry_changed": true,
+  "part_count": 1,
+  "changed_parts": [
+    "bracket"
+  ],
+  "step_count": 0,
+  "note": "Cutting a 24 x 8 mm slot in the middle of the plate so the motor cable can pass through it, clear of the belt.",
+  "error_summary": null,
+  "diffstat": {
+    "added": 3,
+    "removed": 1
+  },
+  "parts": [
+    {
+      "name": "bracket",
+      "entry": "parts/bracket.py",
+      "hash": "6b5d25f90afa2dd0613ae27dbcc7ac484c4d341a86d7fa298626c00eae92b2c3",
+      "url": "/api/blobs/6b5d25f90afa2dd0613ae27dbcc7ac484c4d341a86d7fa298626c00eae92b2c3.glb",
+      "color": "#d9a441",
+      "changed": true,
+      "stale": false,
+      "stats": {
+        "triangles": 1048,
+        "bbox_mm": {
+          "min": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "max": [
+            80.0,
+            60.0,
+            5.0
+          ]
+        },
+        "volume_mm3": 22792.211151812826,
+        "watertight": true
+      }
+    }
+  ],
+  "steps": [],
+  "files": [
+    {
+      "path": "parts/bracket.py",
+      "status": "modified",
+      "hash": "6a42b79f3a0b42025c37584516c733acdc74ffc0cbcc59975f4a08a756e5c71a"
+    }
+  ],
+  "notes": [
+    {
+      "at": "2026-01-01T12:00:04.000Z",
+      "author": "agent",
+      "text": "Cutting a 24 x 8 mm slot in the middle of the plate so the motor cable can pass through it, clear of the belt."
+    }
+  ],
+  "error": null
+}

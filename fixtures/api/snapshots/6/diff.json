@@ -1,0 +1,13 @@
+{
+  "from": 5,
+  "to": 6,
+  "files": [
+    {
+      "path": "parts/bracket.py",
+      "status": "modified",
+      "added": 16,
+      "removed": 2,
+      "unified": "--- a/parts/bracket.py\n+++ b/parts/bracket.py\n@@ -1,5 +1,5 @@\n # Motor bracket: holds a NEMA 17 stepper motor on 2020 aluminium extrusion.\n-from cadwatch.demokit import hole, plate, slot\n+from cadwatch.demokit import combine, hole, place, plate, slot, upright\n \n try:\n     from cadwatch_capture import show, step\n@@ -12,6 +12,14 @@\n thickness = 5\n hole_d = 5.5  # M5 clearance: 2020 extrusion takes M5 T-nuts\n \n+# Upright wall the motor bolts to, 1 mm in from the back edge\n+wall_width = 50\n+wall_height = 48\n+wall_thickness = 5\n+wall_x = (length - wall_width) / 2\n+wall_y = width - 1 - wall_thickness\n+\n+blank = plate(length, width, thickness)\n base = plate(\n     length,\n     width,\n@@ -26,5 +34,11 @@\n         slot(length / 2, width / 2, 24, 8),\n     ],\n )\n+# modelled flat like the plate, then stood up on it\n+wall = place(upright(plate(wall_width, wall_height, wall_thickness)), wall_x, wall_y, thickness)\n+bracket = combine(base, wall)\n \n-show(base, name=\"bracket\", color=\"#d9a441\")\n+step(\"base plate\", blank)\n+step(\"mounting holes\", base)\n+step(\"upright\", bracket)\n+show(bracket, name=\"bracket\", color=\"#d9a441\")\n"
+    }
+  ]
+}

@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
+
+import watchfiles
 
 from .engine import Engine
 
@@ -19,4 +22,25 @@ async def watch(engine: Engine, stop: asyncio.Event | None = None) -> None:
       keys on final paths: an editor's write-temp-then-rename shows up as the target path.
     - Deletions count as changes too.
     """
-    raise NotImplementedError
+    config = engine.config
+    async for changes in watchfiles.awatch(
+        config.root,
+        watch_filter=None,  # config.is_watched decides, below
+        step=max(config.debounce_ms, 10),  # step=0 would spin watchfiles' thread
+        debounce=max(10 * config.debounce_ms, 2000),
+        stop_event=stop,
+    ):
+        paths = {
+            rel
+            for _, path in changes
+            if (rel := _relative(path, config.root)) and config.is_watched(rel)
+        }
+        if paths:
+            engine.files_changed(paths)
+
+
+def _relative(path: str, root: Path) -> str | None:
+    try:
+        return Path(path).relative_to(root).as_posix()
+    except ValueError:  # outside the root
+        return None

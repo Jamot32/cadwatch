@@ -1,0 +1,13 @@
+{
+  "from": 11,
+  "to": 12,
+  "files": [
+    {
+      "path": "parts/bracket.py",
+      "status": "modified",
+      "added": 3,
+      "removed": 3,
+      "unified": "--- a/parts/bracket.py\n+++ b/parts/bracket.py\n@@ -24,12 +24,12 @@\n \n # NEMA 17 face on the wall: a bore for the centring boss, M3 holes on a 31 mm square\n motor_z = 31  # motor axis, above the plate\n-bore_d = 22\n-motor_hole_d = 3.2\n+bore_d = 22.5\n+motor_hole_d = 3.4\n motor_hole_pitch = 31\n \n # Ribs bracing the wall, 1 mm in from its ends\n-rib_thickness = 4\n+rib_thickness = 5\n rib_depth = 20\n rib_height = 30\n rib_inset = 1\n"
+    }
+  ]
+}

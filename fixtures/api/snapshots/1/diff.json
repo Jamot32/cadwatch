@@ -1,0 +1,13 @@
+{
+  "from": 0,
+  "to": 1,
+  "files": [
+    {
+      "path": "parts/bracket.py",
+      "status": "added",
+      "added": 16,
+      "removed": 0,
+      "unified": "--- /dev/null\n+++ b/parts/bracket.py\n@@ -0,0 +1,16 @@\n+# Motor bracket: holds a NEMA 17 stepper motor on 2020 aluminium extrusion.\n+from cadwatch.demokit import plate\n+\n+try:\n+    from cadwatch_capture import show, step\n+except ImportError:  # running without cadwatch\n+    show = step = lambda *a, **k: None\n+\n+# Base plate, in mm\n+length = 80\n+width = 60\n+thickness = 5\n+\n+base = plate(length, width, thickness)\n+\n+show(base, name=\"bracket\", color=\"#d9a441\")\n"
+    }
+  ]
+}

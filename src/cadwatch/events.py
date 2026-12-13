@@ -13,6 +13,7 @@ CLOSED = None  # queue sentinel: the stream is over
 class EventBus:
     def __init__(self) -> None:
         self._id = 0
+        self._closed = False
         self._subscribers: set[asyncio.Queue] = set()
         # called as fn(id, name, data) for every event; the fixture recorder uses this
         self.listeners: list[Callable[[int, str, dict], None]] = []
@@ -23,7 +24,10 @@ class EventBus:
 
     def subscribe(self) -> asyncio.Queue:
         queue: asyncio.Queue = asyncio.Queue(maxsize=QUEUE_MAX)
-        self._subscribers.add(queue)
+        if self._closed:  # connected during shutdown: its stream ends at once
+            queue.put_nowait(CLOSED)
+        else:
+            self._subscribers.add(queue)
         return queue
 
     def unsubscribe(self, queue: asyncio.Queue) -> None:
@@ -42,6 +46,7 @@ class EventBus:
 
     def close(self) -> None:
         """End every stream, so open SSE connections don't hold up shutdown."""
+        self._closed = True
         for queue in list(self._subscribers):
             self._drop(queue)
 

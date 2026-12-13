@@ -1,0 +1,202 @@
+{
+  "seq": 7,
+  "created_at": "2026-01-01T12:00:12.118Z",
+  "status": "ok",
+  "duration_ms": 119,
+  "trigger": {
+    "kind": "demo",
+    "files": [
+      "parts/bracket.py"
+    ],
+    "commit": null
+  },
+  "geometry_changed": true,
+  "part_count": 1,
+  "changed_parts": [
+    "bracket"
+  ],
+  "step_count": 4,
+  "note": "Bracing the wall with two 4 mm ribs: belt tension pulls the motor forward, and a 48 mm wall on its own would flex.",
+  "error_summary": null,
+  "diffstat": {
+    "added": 14,
+    "removed": 3
+  },
+  "parts": [
+    {
+      "name": "bracket",
+      "entry": "parts/bracket.py",
+      "hash": "451da132892f4c046536a506efd134ef3e7949cda6256401dd29c854698d7625",
+      "url": "/api/blobs/451da132892f4c046536a506efd134ef3e7949cda6256401dd29c854698d7625.glb",
+      "color": "#d9a441",
+      "changed": true,
+      "stale": false,
+      "stats": {
+        "triangles": 1076,
+        "bbox_mm": {
+          "min": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "max": [
+            80.0,
+            60.0,
+            53.0
+          ]
+        },
+        "volume_mm3": 37035.57963790943,
+        "watertight": true
+      }
+    }
+  ],
+  "steps": [
+    {
+      "index": 0,
+      "label": "base plate",
+      "entry": "parts/bracket.py",
+      "parts": [
+        {
+          "name": "part",
+          "entry": "parts/bracket.py",
+          "hash": "9d2b11a9fbb2a07e2b274158cdaef77cb449f29b66a1d83f2c2e205c691e10d3",
+          "url": "/api/blobs/9d2b11a9fbb2a07e2b274158cdaef77cb449f29b66a1d83f2c2e205c691e10d3.glb",
+          "color": null,
+          "changed": false,
+          "stale": false,
+          "stats": {
+            "triangles": 12,
+            "bbox_mm": {
+              "min": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "max": [
+                80.0,
+                60.0,
+                5.0
+              ]
+            },
+            "volume_mm3": 24000.0,
+            "watertight": true
+          }
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "label": "mounting holes",
+      "entry": "parts/bracket.py",
+      "parts": [
+        {
+          "name": "part",
+          "entry": "parts/bracket.py",
+          "hash": "d545cba09c9e6667635c5f76af711b5301be2a8af268d4293a4c63d63717f9a0",
+          "url": "/api/blobs/d545cba09c9e6667635c5f76af711b5301be2a8af268d4293a4c63d63717f9a0.glb",
+          "color": null,
+          "changed": false,
+          "stale": false,
+          "stats": {
+            "triangles": 1048,
+            "bbox_mm": {
+              "min": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "max": [
+                80.0,
+                60.0,
+                5.0
+              ]
+            },
+            "volume_mm3": 22635.579637909424,
+            "watertight": true
+          }
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "label": "upright",
+      "entry": "parts/bracket.py",
+      "parts": [
+        {
+          "name": "part",
+          "entry": "parts/bracket.py",
+          "hash": "8a1716b0461766cf91acda57bc3408eefa154f3ebcb2cb270180ff61ef9a3704",
+          "url": "/api/blobs/8a1716b0461766cf91acda57bc3408eefa154f3ebcb2cb270180ff61ef9a3704.glb",
+          "color": null,
+          "changed": false,
+          "stale": false,
+          "stats": {
+            "triangles": 1060,
+            "bbox_mm": {
+              "min": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "max": [
+                80.0,
+                60.0,
+                53.0
+              ]
+            },
+            "volume_mm3": 34635.579637909424,
+            "watertight": true
+          }
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "label": "ribs",
+      "entry": "parts/bracket.py",
+      "parts": [
+        {
+          "name": "part",
+          "entry": "parts/bracket.py",
+          "hash": "451da132892f4c046536a506efd134ef3e7949cda6256401dd29c854698d7625",
+          "url": "/api/blobs/451da132892f4c046536a506efd134ef3e7949cda6256401dd29c854698d7625.glb",
+          "color": null,
+          "changed": false,
+          "stale": false,
+          "stats": {
+            "triangles": 1076,
+            "bbox_mm": {
+              "min": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "max": [
+                80.0,
+                60.0,
+                53.0
+              ]
+            },
+            "volume_mm3": 37035.57963790943,
+            "watertight": true
+          }
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "path": "parts/bracket.py",
+      "status": "modified",
+      "hash": "b6471b6486f300f7bc9fc5246310dde77d9c5113bc7b85afd49340ac5425b943"
+    }
+  ],
+  "notes": [
+    {
+      "at": "2026-01-01T12:00:12.000Z",
+      "author": "agent",
+      "text": "Bracing the wall with two 4 mm ribs: belt tension pulls the motor forward, and a 48 mm wall on its own would flex."
+    }
+  ],
+  "error": null
+}

@@ -1,0 +1,74 @@
+{
+  "seq": 4,
+  "created_at": "2026-01-01T12:00:06.104Z",
+  "status": "error",
+  "duration_ms": 105,
+  "trigger": {
+    "kind": "demo",
+    "files": [
+      "parts/bracket.py"
+    ],
+    "commit": null
+  },
+  "geometry_changed": false,
+  "part_count": 1,
+  "changed_parts": [],
+  "step_count": 0,
+  "note": "Opening the corner holes up to 5.5 mm for M5 bolts: the frame is 2020 extrusion, and its T-nuts are M5.",
+  "error_summary": "NameError: name 'hole_d' is not defined. Did you mean: 'hole'? (parts/bracket.py:20)",
+  "diffstat": {
+    "added": 5,
+    "removed": 5
+  },
+  "parts": [
+    {
+      "name": "bracket",
+      "entry": "parts/bracket.py",
+      "hash": "6b5d25f90afa2dd0613ae27dbcc7ac484c4d341a86d7fa298626c00eae92b2c3",
+      "url": "/api/blobs/6b5d25f90afa2dd0613ae27dbcc7ac484c4d341a86d7fa298626c00eae92b2c3.glb",
+      "color": "#d9a441",
+      "changed": false,
+      "stale": true,
+      "stats": {
+        "triangles": 1048,
+        "bbox_mm": {
+          "min": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "max": [
+            80.0,
+            60.0,
+            5.0
+          ]
+        },
+        "volume_mm3": 22792.211151812826,
+        "watertight": true
+      }
+    }
+  ],
+  "steps": [],
+  "files": [
+    {
+      "path": "parts/bracket.py",
+      "status": "modified",
+      "hash": "0a2c8fa86947110bdad2b40328209478c725cf9eb8799331d1d15e4082faf0c2"
+    }
+  ],
+  "notes": [
+    {
+      "at": "2026-01-01T12:00:06.000Z",
+      "author": "agent",
+      "text": "Opening the corner holes up to 5.5 mm for M5 bolts: the frame is 2020 extrusion, and its T-nuts are M5."
+    }
+  ],
+  "error": {
+    "type": "NameError",
+    "message": "name 'hole_d' is not defined. Did you mean: 'hole'?",
+    "entry": "parts/bracket.py",
+    "file": "parts/bracket.py",
+    "line": 20,
+    "traceback": "Traceback (most recent call last):\n  File \"/home/user/cadwatch-demo/parts/bracket.py\", line 20, in <module>\n    hole(8, 8, hole_d),\n               ^^^^^^\nNameError: name 'hole_d' is not defined. Did you mean: 'hole'?"
+  }
+}
