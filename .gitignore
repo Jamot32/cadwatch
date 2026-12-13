@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+dist/
+build/
+*.egg-info/
+node_modules/
+web/dist/
+.cadwatch/
+.cadwatch-replay/
+.DS_Store
