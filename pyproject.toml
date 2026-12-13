@@ -1,0 +1,75 @@
+[build-system]
+# 1.27 is the first hatchling that writes the PEP 639 license fields used below
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "cadwatch"
+dynamic = ["version"]
+description = "Watch an AI agent (or yourself) build 3D CAD models from code, live, then replay how the model grew."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "cadwatch contributors" }]
+keywords = ["cad", "build123d", "cadquery", "openscad", "3d", "viewer", "ai-agents"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Multimedia :: Graphics :: 3D Modeling",
+]
+dependencies = [
+  "starlette>=0.40",
+  "uvicorn>=0.30",
+  "watchfiles>=0.21",
+  "trimesh>=4.4",
+  "numpy>=1.24",
+  "tomli>=2.0; python_version < '3.11'",
+]
+
+[project.optional-dependencies]
+# trimesh needs these two to read .3mf files; every other format works without them
+3mf = ["networkx", "lxml"]
+dev = ["pytest>=8", "ruff>=0.6", "httpx", "httpx2", "networkx", "lxml"]
+
+[project.scripts]
+cadwatch = "cadwatch.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/Jamot32/cadwatch"
+Issues = "https://github.com/Jamot32/cadwatch/issues"
+
+[tool.hatch.version]
+path = "src/cadwatch/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/cadwatch"]
+
+# hatch_build.py bundles web/dist as cadwatch/static when the UI has been built
+[tool.hatch.build.targets.wheel.hooks.custom]
+
+[tool.hatch.build.targets.sdist]
+# An allowlist: hatchling honors only the root .gitignore, so files such as .env, .claude/ or
+# web/.env.local in a working tree would otherwise ship. web/dist is git-ignored, hence artifacts.
+only-include = ["src", "tests", "examples", "fixtures", "hatch_build.py", "CONTRACT.md", "web/dist"]
+artifacts = ["/web/dist"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = ["slow: takes more than a second or two (deselect with -m 'not slow')"]
