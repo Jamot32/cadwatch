@@ -30,6 +30,18 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest
+      # last, so the stub UI cannot change what the tests see: the wheel must bundle a built UI
+      - name: The wheel bundles web/dist and the capture shim
+        shell: bash
+        run: |
+          mkdir -p web/dist && [ -f web/dist/index.html ] || echo '<!doctype html><title>stub</title>' > web/dist/index.html
+          python -m pip wheel . --no-deps -w wheelhouse
+          python - <<'EOF'
+          import glob, zipfile
+          names = zipfile.ZipFile(glob.glob("wheelhouse/cadwatch-*.whl")[0]).namelist()
+          for wanted in ("cadwatch/static/index.html", "cadwatch/shim/cadwatch_capture.py"):
+              assert wanted in names, f"{wanted} is missing from the wheel"
+          EOF
 
   web:
     runs-on: ubuntu-latest

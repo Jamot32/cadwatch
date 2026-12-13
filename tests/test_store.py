@@ -243,6 +243,32 @@ def test_prune_keeps_every_blob_when_a_remaining_snapshot_is_unreadable(tmp_path
     assert s.blob_path(orphan, "glb")
 
 
+def test_lone_surrogates_never_reach_a_reader(tmp_path):
+    s = Store(tmp_path)
+    s.write_snapshot({**make_snapshot(1), "note": "\ud800 lone"}, "log \udcff\n")
+    # a store written by another tool may hold the JSON escape itself
+    foreign = {**make_snapshot(2), "note": "\ud800 lone"}
+    (tmp_path / "snapshots" / "000002.json").write_text(json.dumps(foreign))
+    # or the raw bytes of one, which json.loads decodes as a lone surrogate too
+    raw = json.dumps({**foreign, "seq": 3}, ensure_ascii=False).encode("utf-8", "surrogatepass")
+    (tmp_path / "snapshots" / "000003.json").write_bytes(raw)
+    reopened = Store(tmp_path)
+    for store in (s, reopened):
+        read = [store.summaries(), *map(store.snapshot, (1, 2, 3)), store.log(1)]
+        json.dumps(read, ensure_ascii=False).encode()  # what a response does; must not raise
+    assert [x["note"] for x in reopened.summaries()] == ["? lone"] * 3
+    assert s.summaries()[0]["note"] == "? lone" and s.log(1) == "log ?\n"
+
+
+def test_a_deeply_nested_snapshot_file_is_skipped(tmp_path):
+    s = Store(tmp_path)
+    for seq in (1, 2):
+        s.write_snapshot(make_snapshot(seq), "")
+    (tmp_path / "snapshots" / "000001.json").write_text("[" * 200_000 + "]" * 200_000)
+    assert s.snapshot(1) is None
+    assert [x["seq"] for x in Store(tmp_path).summaries()] == [2]
+
+
 def test_corrupt_snapshot_files_are_skipped(tmp_path, caplog):
     s = Store(tmp_path)
     for seq in (1, 2, 3):

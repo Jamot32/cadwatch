@@ -10,8 +10,14 @@ from pathlib import Path
 
 import contract
 
+FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 ENTRY = "parts/bracket.py"
 PUBLIC_ROOT = "/home/user/cadwatch-demo"
+# what differs between two exports of the same demo: times, ids, hashes and mesh numbers
+VOLATILE = {"t_ms", "id", "at", "created_at", "started_at", "duration_ms", "build_id"}
+VOLATILE |= {"hash", "url", "stats", "app_version"}
+# the lines under a traceback's failing expression, which only Python 3.11 and later print
+MARKER = re.compile(r"[ \t]*[~^]+[ \t]*")
 # a path that tells where the recording was made: a home or a temporary directory
 LOCAL_PATH = re.compile(r"/Users/|/home/(?!user/cadwatch-demo)|/private/|/var/folders|/tmp/")
 
@@ -134,10 +140,53 @@ def check_events(out: Path) -> None:
     assert [e["data"] for e in events if e["event"] == "snapshot"] == listing["snapshots"]
 
 
+def check_same(expected: Path, actual: Path) -> None:
+    """Both exports hold the same recording: the same files and text, compared without what
+    varies between runs, machines and Python versions (VOLATILE, traceback markers)."""
+    want, got = comparable(expected), comparable(actual)
+    for name in sorted(want.keys() | got.keys()):
+        assert want.get(name) == got.get(name), (
+            f"{expected / name} no longer matches a fresh export: "
+            'regenerate with "cadwatch demo --export-fixtures fixtures"'
+        )
+
+
+def comparable(out: Path) -> dict[str, object]:
+    """An export's files by name, each reduced to what every fresh export reproduces."""
+    session, _, snapshots, events = read(out)
+    view: dict[str, object] = {"api/session.json": _stable(session)}
+    for s in snapshots:
+        seq = s["seq"]
+        diff = json.loads((out / f"api/snapshots/{seq}/diff.json").read_text("utf-8"))
+        log = (out / f"api/snapshots/{seq}/log.txt").read_text("utf-8")
+        view[f"api/snapshots/{seq}.json"] = _stable(s)
+        view[f"api/snapshots/{seq}/diff.json"] = _stable(diff)
+        view[f"api/snapshots/{seq}/log.txt"] = _stable(log)
+    view["events.jsonl"] = [
+        _stable(e)
+        for e in events
+        if not (e["event"] == "build_log" and MARKER.fullmatch(e["data"]["line"]))
+    ]
+    return view
+
+
+def _stable(value):
+    """value without VOLATILE keys and without traceback marker lines."""
+    if isinstance(value, dict):
+        return {k: _stable(v) for k, v in value.items() if k not in VOLATILE}
+    if isinstance(value, list):
+        return [_stable(v) for v in value]
+    if isinstance(value, str):
+        return "".join(x for x in value.splitlines(True) if not MARKER.fullmatch(x.rstrip("\n")))
+    return value
+
+
 def check_private(out: Path, forbidden: tuple[str, ...] = ()) -> None:
-    """No text file reveals where it was made: no home directory, temp directory or `forbidden`."""
+    """No text file reveals where it was made: no home directory, temp directory or `forbidden`,
+    written plainly or escaped in JSON."""
     home = str(Path.home())
     forbidden = (*forbidden, home) if len(home) > 1 else forbidden
+    forbidden = {f for p in forbidden for f in (p, json.dumps(p, ensure_ascii=False)[1:-1])}
     texts = [p for p in out.rglob("*") if p.suffix in (".json", ".jsonl", ".txt")]
     assert texts
     for path in texts:

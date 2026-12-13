@@ -2,9 +2,9 @@
   "snapshots": [
     {
       "seq": 1,
-      "created_at": "2026-01-01T12:00:00.105Z",
+      "created_at": "2026-01-01T12:00:00.121Z",
       "status": "ok",
-      "duration_ms": 105,
+      "duration_ms": 121,
       "trigger": {
         "kind": "initial",
         "files": [],
@@ -25,9 +25,9 @@
     },
     {
       "seq": 2,
-      "created_at": "2026-01-01T12:00:02.108Z",
+      "created_at": "2026-01-01T12:00:02.118Z",
       "status": "ok",
-      "duration_ms": 109,
+      "duration_ms": 118,
       "trigger": {
         "kind": "demo",
         "files": [
@@ -50,9 +50,9 @@
     },
     {
       "seq": 3,
-      "created_at": "2026-01-01T12:00:04.110Z",
+      "created_at": "2026-01-01T12:00:04.118Z",
       "status": "ok",
-      "duration_ms": 110,
+      "duration_ms": 118,
       "trigger": {
         "kind": "demo",
         "files": [
@@ -75,9 +75,9 @@
     },
     {
       "seq": 4,
-      "created_at": "2026-01-01T12:00:06.104Z",
+      "created_at": "2026-01-01T12:00:06.118Z",
       "status": "error",
-      "duration_ms": 105,
+      "duration_ms": 118,
       "trigger": {
         "kind": "demo",
         "files": [
@@ -98,9 +98,9 @@
     },
     {
       "seq": 5,
-      "created_at": "2026-01-01T12:00:08.109Z",
+      "created_at": "2026-01-01T12:00:08.118Z",
       "status": "ok",
-      "duration_ms": 110,
+      "duration_ms": 118,
       "trigger": {
         "kind": "demo",
         "files": [
@@ -123,9 +123,9 @@
     },
     {
       "seq": 6,
-      "created_at": "2026-01-01T12:00:10.115Z",
+      "created_at": "2026-01-01T12:00:10.127Z",
       "status": "ok",
-      "duration_ms": 116,
+      "duration_ms": 127,
       "trigger": {
         "kind": "demo",
         "files": [
@@ -148,9 +148,9 @@
     },
     {
       "seq": 7,
-      "created_at": "2026-01-01T12:00:12.118Z",
+      "created_at": "2026-01-01T12:00:12.128Z",
       "status": "ok",
-      "duration_ms": 119,
+      "duration_ms": 128,
       "trigger": {
         "kind": "demo",
         "files": [
@@ -173,9 +173,9 @@
     },
     {
       "seq": 8,
-      "created_at": "2026-01-01T12:00:14.119Z",
+      "created_at": "2026-01-01T12:00:14.129Z",
       "status": "ok",
-      "duration_ms": 119,
+      "duration_ms": 129,
       "trigger": {
         "kind": "demo",
         "files": [
@@ -196,9 +196,9 @@
     },
     {
       "seq": 9,
-      "created_at": "2026-01-01T12:00:16.123Z",
+      "created_at": "2026-01-01T12:00:16.134Z",
       "status": "ok",
-      "duration_ms": 124,
+      "duration_ms": 134,
       "trigger": {
         "kind": "demo",
         "files": [
@@ -221,9 +221,9 @@
     },
     {
       "seq": 10,
-      "created_at": "2026-01-01T12:00:18.125Z",
+      "created_at": "2026-01-01T12:00:18.135Z",
       "status": "ok",
-      "duration_ms": 125,
+      "duration_ms": 135,
       "trigger": {
         "kind": "demo",
         "files": [
@@ -246,9 +246,9 @@
     },
     {
       "seq": 11,
-      "created_at": "2026-01-01T12:00:20.126Z",
+      "created_at": "2026-01-01T12:00:20.139Z",
       "status": "ok",
-      "duration_ms": 126,
+      "duration_ms": 139,
       "trigger": {
         "kind": "demo",
         "files": [
@@ -272,9 +272,9 @@
     },
     {
       "seq": 12,
-      "created_at": "2026-01-01T12:00:22.131Z",
+      "created_at": "2026-01-01T12:00:22.134Z",
       "status": "ok",
-      "duration_ms": 131,
+      "duration_ms": 134,
       "trigger": {
         "kind": "demo",
         "files": [

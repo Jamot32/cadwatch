@@ -1,0 +1,13 @@
+[project]
+name = "knob"
+
+[watch]
+paths = ["parts/**/*.scad"]
+
+[build]
+entries = ["parts/*.scad"]
+command = ["openscad", "-o", "out/{stem}.stl", "{entry}"]
+
+[capture]
+# OpenSCAD does not call show(): the STL files it writes become the parts, named by file stem
+outputs = ["out/**/*.stl"]

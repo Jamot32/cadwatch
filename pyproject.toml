@@ -29,7 +29,7 @@ dependencies = [
   "starlette>=0.40",
   "uvicorn>=0.30",
   "watchfiles>=0.21",
-  "trimesh>=4.4",
+  "trimesh>=4.4.2",  # 4.4.0 and 4.4.1 break on NumPy 2 (np.cross on 2-D vectors)
   "numpy>=1.24",
   "tomli>=2.0; python_version < '3.11'",
 ]
@@ -37,7 +37,7 @@ dependencies = [
 [project.optional-dependencies]
 # trimesh needs these two to read .3mf files; every other format works without them
 3mf = ["networkx", "lxml"]
-dev = ["pytest>=8", "ruff>=0.6", "httpx", "httpx2", "networkx", "lxml"]
+dev = ["pytest>=8", "ruff>=0.13,<0.18", "httpx", "httpx2", "networkx", "lxml"]
 
 [project.scripts]
 cadwatch = "cadwatch.cli:main"

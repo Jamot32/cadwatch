@@ -1,8 +1,8 @@
 {
   "seq": 9,
-  "created_at": "2026-01-01T12:00:16.123Z",
+  "created_at": "2026-01-01T12:00:16.134Z",
   "status": "ok",
-  "duration_ms": 124,
+  "duration_ms": 134,
   "trigger": {
     "kind": "demo",
     "files": [

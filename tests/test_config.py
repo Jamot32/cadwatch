@@ -35,6 +35,7 @@ def test_empty_file_gives_the_defaults(tmp_path):
     assert cfg.ignore == ALWAYS_IGNORE
     assert cfg.debounce_ms == 400
     assert cfg.entry_globs == ("parts/*.py",)
+    assert cfg.entry_excludes == ()
     assert cfg.command == ("python", "{entry}")
     assert cfg.timeout_s == 120.0 and isinstance(cfg.timeout_s, float)
     assert cfg.jobs == 2
@@ -112,6 +113,11 @@ def test_missing_file(tmp_path):
         ("[build]\nentries = ['parts/../x.py']", "[build].entries"),
         ("[build]\nentries = ['parts\\*.py']", "[build].entries"),
         ("[build]\nentries = ['C:/parts/*.py']", "[build].entries"),
+        ("[build]\nentries = ['!parts/a.py']", "[build].entries"),  # only exclusions
+        ("[build]\nentries = ['parts/*.py', '!']", "[build].entries"),
+        ("[build]\nentries = ['parts/*.py', '!/abs.py']", "[build].entries"),
+        ("[build]\nentries = ['parts/*.py', '!../x.py']", "[build].entries"),
+        ("[build]\nentries = ['parts/*.py', '!C:/x.py']", "[build].entries"),
         ("[watch]\nignore = ['out/']", "[watch].ignore"),
         ("[build]\ncommand = []", "[build].command"),
         ("[build]\ncommand = ['']", "[build].command"),
@@ -252,6 +258,19 @@ def test_shared_module_and_entry(project):
     assert cfg.is_watched("parts/a.py") and cfg.is_entry("parts/a.py")
     assert not cfg.is_watched("notes.txt")
     assert cfg.is_entry("parts/deleted.py")
+
+
+def test_entries_starting_with_bang_are_excluded_but_stay_watched(project):
+    cfg = project(
+        dict.fromkeys(["parts/a.py", "parts/common.py", "parts/__init__.py", "parts/x/b.py"], ""),
+        toml='[build]\nentries = ["!parts/common.py", "parts/*.py", "!parts/__init__.py"]\n',
+    )
+    assert cfg.entry_globs == cfg.watch_paths == ("parts/*.py",)  # never a "!" item
+    assert cfg.entry_excludes == ("parts/common.py", "parts/__init__.py")
+    assert cfg.entries() == ["parts/a.py"]
+    assert cfg.is_entry("parts/new.py") and not cfg.is_entry("parts/common.py")
+    # a shared module: watched, so saving it rebuilds every entry
+    assert cfg.watched_files() == ["parts/__init__.py", "parts/a.py", "parts/common.py"]
 
 
 def test_entries_are_watched_even_outside_watch_paths(project):

@@ -3,14 +3,12 @@ CONTRACT.md and the demo's story, and reveals nothing about the machine that wro
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
 import demo_checks
 from cadwatch import demo
 
-FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
+FIXTURES = demo_checks.FIXTURES
 if not FIXTURES.is_dir():
     pytest.skip("no fixtures/ directory", allow_module_level=True)
 

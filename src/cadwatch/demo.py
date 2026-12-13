@@ -13,6 +13,7 @@ import contextlib
 import importlib.util
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -31,6 +32,11 @@ BUILD_WAIT_S = 120.0  # longest wait for one build: then the live demo goes on, 
 ERROR_VERSION = 4  # the version with the deliberate NameError, counting from 1
 START = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)  # when an exported recording begins
 PUBLIC_ROOT = "/home/user/cadwatch-demo"  # stands in for the temporary project in exports
+# every file an export writes under api/, so a replaced api/ directory holds nothing else
+EXPORTED = re.compile(
+    r"session\.json|snapshots\.json|snapshots/\d+(\.json|/diff\.json|/log\.txt)|blobs/[0-9a-f]{64}\.glb"
+    r"|(.+/)?(\.DS_Store|Thumbs\.db|desktop\.ini)"  # what a file manager leaves behind
+)
 
 
 def run(
@@ -54,7 +60,10 @@ def run(
     try:
         engine = Engine(load_config(root), Store(root / ".cadwatch"), file_trigger="demo")
         engine.add_note(NOTES[0], "agent")
-        print(f"cadwatch demo: an agent builds a motor bracket in {len(NOTES)} saves ({flavour})")
+        print(
+            f"cadwatch demo: an agent builds a motor bracket in {len(NOTES)} saves ({flavour})",
+            file=sys.stderr,
+        )
         asyncio.run(
             server.serve(
                 engine,
@@ -127,17 +136,37 @@ def _save(path: Path, text: str) -> None:
 
 def _export(out: Path) -> int:
     """Record the demo headless and write it to `out` in the fixture layout of CONTRACT.md."""
+    api = out / "api"
+    if api.exists() and (
+        api.is_symlink()
+        or not api.is_dir()
+        or not all(
+            EXPORTED.fullmatch(p.relative_to(api).as_posix())
+            for p in api.rglob("*")
+            if not p.is_dir()
+        )
+    ):
+        print(
+            f"cadwatch demo: {api} is not a cadwatch fixture export; not replacing it",
+            file=sys.stderr,
+        )
+        return 1
     root = _project(TRIMESH[0])  # always trimesh, so the fixtures come out the same anywhere
     try:
         texts, blobs = asyncio.run(_record(root))
     finally:
         shutil.rmtree(root, ignore_errors=True)
 
-    # The fixtures are public: no path may say where they were made. The resolved root goes first,
-    # as macOS's /private/var/... contains the unresolved /var/... .
-    local = sorted({str(root), str(root.resolve())}, key=len, reverse=True)
+    # The fixtures are public: no path may say where they were made, written plainly or escaped
+    # in JSON (backslashes, quotes). The resolved root goes first, as macOS's /private/var/...
+    # contains the unresolved /var/... .
+    def forms(*paths: str) -> list[str]:
+        both = {f for p in paths for f in (p, json.dumps(p, ensure_ascii=False)[1:-1])}
+        return sorted(both, key=len, reverse=True)
+
+    local = forms(str(root), str(root.resolve()))
     home, temp = str(Path.home()), tempfile.gettempdir()
-    forbidden = {*local, temp, str(Path(temp).resolve())} | ({home} if len(home) > 1 else set())
+    forbidden = local + forms(temp, str(Path(temp).resolve()), *([home] if len(home) > 1 else []))
     for name, text in texts.items():
         for path in local:
             text = text.replace(path, PUBLIC_ROOT)
@@ -146,8 +175,8 @@ def _export(out: Path) -> int:
         texts[name] = text
 
     out.mkdir(parents=True, exist_ok=True)
-    if (out / "api").exists():  # a previous export; nothing else in `out` is touched
-        shutil.rmtree(out / "api")
+    if api.exists():  # a previous export (checked above); nothing else in `out` is touched
+        shutil.rmtree(api)
     (out / "events.jsonl").unlink(missing_ok=True)
     files = {**{name: text.encode("utf-8") for name, text in texts.items()}, **blobs}
     for name, data in files.items():

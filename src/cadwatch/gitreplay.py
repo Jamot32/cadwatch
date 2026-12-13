@@ -24,9 +24,11 @@ from .config import CONFIG_FILE, Config, ConfigError, load_config
 from .engine import Engine, iso
 from .store import Store
 
-# \x01 starts each commit record (a merge gets one per parent, because of -m); with -z, the changed
-# paths follow, NUL-terminated, the first one after a newline.
-LOG_FORMAT = "--format=%x01%H%x00%at%x00%an%x00%s"
+# With -z every field ends with a NUL: per commit record (a merge gets one per parent, because of
+# -m) four fields, then the changed paths, the first one after a newline. The leading NUL puts an
+# empty field before each record. Subjects, author names and paths may hold any byte but NUL, so
+# records are found by field position, never by a marker byte.
+LOG_FORMAT = "--format=%x00%H%x00%at%x00%an%x00%s"
 
 
 class GitError(Exception):
@@ -82,10 +84,11 @@ def run(root: Path, rev_range: str | None, max_commits: int, store_dir: Path) ->
         shutil.rmtree(base, ignore_errors=True)
     if not replayed:
         return _fail("no commit could be replayed")
-    try:
-        shown = Path(store_dir).resolve().relative_to(root).as_posix()
-    except ValueError:
-        shown = str(store_dir)
+    where = Path(store_dir).resolve()
+    try:  # serve resolves --store against the current directory, which may be below root
+        shown = os.path.relpath(where) if where.is_relative_to(root) else str(store_dir)
+    except ValueError:  # Windows: the current directory is on another drive
+        shown = str(where)
     print(f"cadwatch serve --store {shlex.quote(shown)} --no-watch")
     return 0
 
@@ -111,12 +114,16 @@ def _select(log: bytes, config: Config) -> list[tuple[dict, list[str]]]:
     """The commits of a `git log` (LOG_FORMAT) that changed watched files, oldest first, each with
     those files."""
     found: dict[str, tuple[dict, set]] = {}
-    for record in os.fsdecode(log).split("\x01")[1:]:
-        sha, at, author, subject, *names = record.split("\0")
+    fields = os.fsdecode(log).split("\0")
+    i = 1  # fields[0] is the empty field before the first record
+    while i < len(fields):
+        sha, at, author, subject = fields[i : i + 4]
+        end = fields.index("", i + 4)  # a path is never empty
         date = iso(datetime.fromtimestamp(int(at), timezone.utc))
         commit = {"sha": sha, "subject": subject, "author": author, "date": date}
         files = found.setdefault(sha, (commit, set()))[1]
-        files.update(n for n in "\0".join(names).removeprefix("\n").split("\0") if n)
+        files.update(n for n in "\0".join(fields[i + 4 : end]).removeprefix("\n").split("\0") if n)
+        i = end + 1
     watched = [(c, sorted(f for f in names if config.is_watched(f))) for c, names in found.values()]
     return [(c, files) for c, files in watched if files]
 
@@ -138,13 +145,13 @@ async def _replay(config: Config, store: Store, commits: list, tree: Path) -> in
                 engine.config = load_config(tree)
             except ConfigError as e:
                 _progress(f"(ignoring its invalid {e}) ", end="")
-        # as in live use: a changed shared (non-entry) file rebuilds every entry
-        everything = not replayed or any(not engine.config.is_entry(f) for f in files)
         subject = commit["subject"]
+        # build adds every entry whose source differs from the last snapshot, and builds them all
+        # when a shared (non-entry) file differs, or on the first commit, where every file is new
         done = await engine.build(
             "git",
             files=files,
-            entries=None if everything else files,
+            entries=files,
             commit=commit,
             notes=[{"at": commit["date"], "author": commit["author"], "text": subject}]
             if subject
@@ -170,7 +177,7 @@ def _export(root: Path, sha: str, tree: Path) -> None:
         shutil.rmtree(tree)
     tree.mkdir()
     with tempfile.TemporaryFile() as tar:
-        _git(root, "archive", "--format=tar", sha, stdout=tar)
+        _git(root, "archive", "--format=tar", "--end-of-options", sha, stdout=tar)
         tar.seek(0)
         with tarfile.open(fileobj=tar) as archive:
             _extract(archive, str(tree))

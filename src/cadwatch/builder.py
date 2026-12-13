@@ -26,7 +26,8 @@ SYNTAX_KIN = ("SyntaxError", "IndentationError", "TabError")
 FRAME = re.compile(r'\s+File "(.+)", line (\d+)')
 # "NameError: name 'x' is not defined", or a bare "AssertionError"
 EXCEPTION = re.compile(r"([\w.<>]+)(?:: (.*))?")
-SCAD_LOCATION = re.compile(r'in file "?([^",]+?)"?, line (\d+)')
+# the lookahead stops each try at the next "in file ": linear on a long line, not quadratic
+SCAD_LOCATION = re.compile(r'in file "?((?:(?!in file )[^",])+?)"?, line (\d+)')
 # FORCE_COLOR makes Python 3.13 colour its tracebacks even in a pipe
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -48,8 +49,14 @@ class RunResult:
 
 
 def command_argv(config: Config, entry: str) -> list[str]:
-    """config.command with "{entry}" and "{stem}" filled in. Plain replacement, never a shell."""
-    fill = {"{entry}": entry, "{stem}": PurePosixPath(entry).stem}
+    """config.command with "{entry}" and "{stem}" filled in. Plain replacement, never a shell.
+
+    An entry that starts with "-" becomes "./-name", so the command cannot take it for an option.
+    """
+    fill = {
+        "{entry}": "./" + entry if entry.startswith("-") else entry,
+        "{stem}": PurePosixPath(entry).stem,
+    }
     # one pass, so an entry path that itself contains "{stem}" is left alone
     return [re.sub(r"\{entry\}|\{stem\}", lambda m: fill[m[0]], arg) for arg in config.command]
 
@@ -70,6 +77,8 @@ async def run_entry(
     - After config.timeout_s, kill the whole group (os.killpg SIGKILL; on Windows
       "taskkill /T /F /PID") and return timed_out=True, exit_code=None. Grandchildren die too.
     - If this coroutine is cancelled (server shutdown), kill the group, then re-raise.
+    - On POSIX, kill the group after a normal exit too, so a helper the script left running in
+      the background does not outlive the build.
     - A command that cannot be started (not found, not executable) is not an exception: return
       start_error set, exit_code=None.
     """
@@ -135,8 +144,11 @@ async def run_entry(
         _, pending = await asyncio.wait(tasks, timeout=config.timeout_s)
         timed_out = bool(pending) and proc.returncode is None
     finally:
-        if pending:  # timed out or cancelled: kill the group, then take what the pipes still hold
+        # shortcut: on Windows only after a timeout or cancel, since taskkill /T finds no tree
+        # under a root that has exited; use a job object if leftover helpers matter there.
+        if pending or sys.platform != "win32":
             _kill_group(proc)
+        if pending:  # timed out or cancelled: take what the pipes still hold
             _, stuck = await asyncio.wait(tasks, timeout=DRAIN_S)
             for task in stuck:  # a pipe held open by a process that left the group
                 task.cancel()

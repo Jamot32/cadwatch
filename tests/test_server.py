@@ -4,9 +4,13 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import dataclasses
+import errno
 import http.client
 import json
+import mimetypes
 import os
+import re
 import signal
 import socket
 import subprocess
@@ -220,7 +224,7 @@ ERRORS = [
     ("GET", "/api/snapshots/3/diff?against=x", None, 400, "bad_request"),
     ("GET", "/api/snapshots/3/diff?against=1.0", None, 400, "bad_request"),
     ("GET", "/api/snapshots/99/source?path=parts/a.py", None, 404, "not_found"),
-    ("GET", "/api/snapshots/1/source", None, 400, "bad_request"),
+    ("GET", "/api/snapshots/1/source", None, 404, "not_found"),  # no path is like an unlisted one
     ("GET", "/api/snapshots?after=-1", None, 400, "bad_request"),
     ("GET", "/api/snapshots?after=x", None, 400, "bad_request"),
     ("GET", "/api/snapshots?after=1.5", None, 400, "bad_request"),
@@ -241,6 +245,8 @@ ERRORS = [
     ("POST", "/api/rebuild", {"entries": [1]}, 400, "bad_request"),
     ("POST", "/api/rebuild", {"entries": None}, 400, "bad_request"),
     ("POST", "/api/rebuild", {"entries": ["parts/nope.py"]}, 400, "bad_request"),
+    # the message echoes the name: a lone surrogate must not turn the 400 into a 500
+    ("POST", "/api/rebuild", b'{"entries": ["\\ud800"]}', 400, "bad_request"),
     ("POST", "/api/notes", None, 400, "bad_request"),
     ("POST", "/api/notes", b"not json", 400, "bad_request"),
     ("POST", "/api/notes", "a note", 400, "bad_request"),
@@ -248,10 +254,13 @@ ERRORS = [
     ("POST", "/api/notes", {"text": ""}, 400, "bad_request"),
     ("POST", "/api/notes", {"text": "   "}, 400, "bad_request"),
     ("POST", "/api/notes", {"text": "x" * 2001}, 400, "bad_request"),
+    ("POST", "/api/notes", {"text": "x" * 2000 + "  "}, 400, "bad_request"),  # measured as sent
+    ("POST", "/api/notes", {"text": "\n\t "}, 400, "bad_request"),
     ("POST", "/api/notes", {"text": 5}, 400, "bad_request"),
     ("POST", "/api/notes", {"text": "ok", "author": ""}, 400, "bad_request"),
     ("POST", "/api/notes", {"text": "ok", "author": "a" * 65}, 400, "bad_request"),
     ("POST", "/api/notes", {"text": "ok", "author": 7}, 400, "bad_request"),
+    ("POST", "/api/notes", {"text": "ok", "author": None}, 400, "bad_request"),
 ]
 
 
@@ -402,9 +411,41 @@ def test_cross_site_get_is_answered_without_cors(client):
     assert not any(h.startswith("access-control-") for h in response.headers)
 
 
-def test_network_mode_checks_only_the_origin(engine):
+@pytest.mark.parametrize("hostname", ["Bench", "Bench.local", "bench.local.", "Bench.lan"])
+def test_network_mode_answers_to_ip_addresses_and_own_names(engine, monkeypatch, hostname):
+    monkeypatch.setattr(server.socket, "gethostname", lambda: hostname)
     client = TestClient(create_app(engine, local_only=False), base_url="http://192.168.1.5:7878")
-    assert client.get("/api/session").status_code == 200
+    for host in [
+        hostname,
+        "192.168.1.5:7878",
+        "[fe80::1]:7878",
+        "0.0.0.0",
+        "127.0.0.1",
+        "localhost:7878",
+        "bench",
+        "BENCH.LOCAL:7878",
+        "bench.local.",
+        "bench.:7878",
+    ]:
+        assert client.get("/api/session", headers={"host": host}).status_code == 200, host
+    for host in [
+        "rebind.attacker.example:7878",
+        "bench.attacker.example",
+        "bench.local..",
+        "localhost.evil.com",
+        "local",
+        ".local",
+        "[::1",
+        "",
+    ]:
+        check_error(client.get("/api/session", headers={"host": host}), 403, "forbidden_host")
+
+    # DNS rebinding: the page and the API share the attacker's name, so its Origin matches Host
+    rebound = "rebind.attacker.example:7878"
+    headers = {"host": rebound, "origin": f"http://{rebound}"}
+    response = client.post("/api/notes", json={"text": "hi"}, headers=headers)
+    check_error(response, 403, "forbidden_host")
+    assert "bench" not in response.text.lower()  # the 403 does not tell a website our name
 
     def note(origin: str):
         return client.post("/api/notes", json={"text": "hi"}, headers={"origin": origin})
@@ -412,6 +453,11 @@ def test_network_mode_checks_only_the_origin(engine):
     assert note("http://192.168.1.5:5173").status_code == 201
     assert note("http://localhost:5173").status_code == 201
     check_error(note("http://evil.com"), 403, "forbidden_origin")
+
+
+def test_no_hostname_adds_no_names(monkeypatch):
+    monkeypatch.setattr(server.socket, "gethostname", lambda: "")
+    assert server._own_names() == {"localhost"}  # not "" or ".local"
 
 
 # ---- the UI -----------------------------------------------------------------------------------
@@ -426,17 +472,24 @@ def test_placeholder_page(client):
     check_error(client.get("/index.html"), 404, "not_found")
 
 
-def test_ui_directory(engine, tmp_path):
+def test_ui_directory(engine, tmp_path, monkeypatch):
     ui = tmp_path / "dist"
     (ui / "assets").mkdir(parents=True)
     (ui / "index.html").write_text("<h1>the ui</h1>")
     (ui / "assets" / "app.js").write_text("console.log(1)")
+    (ui / "assets" / "app.css").write_text("h1 {}")
     (tmp_path / "secret.txt").write_text("secret")
+    # as some Windows registries have it: browsers then refuse the UI's module scripts
+    mimetypes.guess_type("x.js")  # load the system's tables first, or they override the patch
+    monkeypatch.setitem(mimetypes.types_map, ".js", "text/plain")
+    monkeypatch.setitem(mimetypes.types_map, ".css", "text/plain")
     client = TestClient(create_app(engine, ui), base_url=BASE)
 
     assert client.get("/").text == "<h1>the ui</h1>"
     app = client.get("/assets/app.js")
-    assert app.text == "console.log(1)" and "javascript" in app.headers["content-type"]
+    assert app.text == "console.log(1)"
+    assert app.headers["content-type"].startswith("text/javascript")
+    assert client.get("/assets/app.css").headers["content-type"].startswith("text/css")
     assert client.get("/api/session").status_code == 200
     check_error(client.get("/api/nope"), 404, "not_found")
     check_error(client.post("/api/nope"), 404, "not_found")
@@ -444,8 +497,18 @@ def test_ui_directory(engine, tmp_path):
     assert client.get("/nope.js").status_code == 404
     assert client.get("/..%2fsecret.txt").status_code == 404
 
-    found = ui_dir()  # the real one, imported before the fixture replaced it
-    assert found is None or (found / "index.html").is_file()
+
+def test_ui_dir_prefers_a_checkout_build_to_the_packaged_copy(tmp_path, monkeypatch):
+    module = tmp_path / "src" / "cadwatch" / "server.py"
+    monkeypatch.setattr(server, "__file__", str(module))
+    static, dist = module.parent / "static", tmp_path / "web" / "dist"
+    static.mkdir(parents=True)
+    dist.mkdir(parents=True)
+    assert ui_dir() is None  # the real one, imported before the engine fixture replaces it
+    (static / "index.html").write_text("installed")
+    assert ui_dir() == static.resolve()  # an installed package: cadwatch/static
+    (dist / "index.html").write_text("checkout")
+    assert ui_dir() == dist.resolve()  # a repo checkout: web/dist
 
 
 # ---- the event stream, on a real server ---------------------------------------------------------
@@ -597,13 +660,14 @@ def test_events_client_gone_unsubscribes(engine):
 # ---- serve(): server.json, signals, a taken port ----------------------------------------------
 
 SERVE = """
-import asyncio, sys
+import asyncio, signal, sys
 from pathlib import Path
 from cadwatch.config import load_config
 from cadwatch.engine import Engine
 from cadwatch.server import serve
 from cadwatch.store import Store
 
+signal.signal(signal.SIGHUP, signal.SIG_DFL)  # as under a terminal, even if the tests run in nohup
 config = load_config(Path(sys.argv[1]))
 asyncio.run(serve(Engine(config, Store(config.root / ".cadwatch")), "127.0.0.1", 0))
 """
@@ -631,7 +695,7 @@ def read_json(path):
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals")
-@pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM], ids=["SIGINT", "SIGTERM"])
+@pytest.mark.parametrize("sig", ["SIGINT", "SIGTERM", "SIGHUP"])  # SIGHUP: the terminal closed
 def test_lifecycle(project, sig):
     config = project(files={"parts/slow.py": SLOW_BUILD})
     server_file = config.root / ".cadwatch" / "server.json"
@@ -651,14 +715,18 @@ def test_lifecycle(project, sig):
         wait(lambda: pid_file.exists() and pid_file.read_text(), timeout=20)
         build_pid = int(pid_file.read_text())
 
-        # a second server on the same port fails clearly, and leaves the first one's file alone
+        # a second writer on the same store fails clearly, on any port, and leaves the file alone
         second = Engine(config, Store(config.root / ".cadwatch"))
-        with pytest.raises(OSError, match=rf"port {info['port']} .*--port"):
-            asyncio.run(serve(second, "127.0.0.1", info["port"]))
+        held = re.escape(
+            f"already using {second.store.directory} at http://127.0.0.1:{info['port']}"
+        )
+        for port in (info["port"], 0):
+            with pytest.raises(OSError, match=f"^another cadwatch server is {held}$"):
+                asyncio.run(serve(second, "127.0.0.1", port))
         assert read_json(server_file)["pid"] == proc.pid
 
         started = time.monotonic()
-        proc.send_signal(sig)
+        proc.send_signal(getattr(signal, sig))
         proc.wait(timeout=5)
         assert time.monotonic() - started < 5
         stderr = proc.stderr.read()
@@ -673,3 +741,120 @@ def test_lifecycle(project, sig):
         if proc.poll() is None:
             proc.kill()
             proc.wait()
+
+
+# ---- serve() in this process, with uvicorn's loop stubbed out ----------------------------------
+
+
+def stub_uvicorn(monkeypatch, during=None) -> list[int]:
+    """Make serve() set up, await `during(port)` (once, at the outermost call) and clean up
+    instead of serving. Returns the ports it would have served on."""
+    ports = []
+
+    async def fake(self, sockets):
+        ports.append(sockets[0].getsockname()[1])
+        if during and len(ports) == 1:
+            await during(ports[0])
+
+    monkeypatch.setattr(server._Server, "serve", fake)
+    return ports
+
+
+@pytest.mark.parametrize(
+    ("host", "shown", "network"),
+    [("127.0.0.1", "127.0.0.1", False), ("0.0.0.0", "127.0.0.1", True), ("::", "[::1]", True)],
+)
+def test_serve_banner_warning_and_open(engine, monkeypatch, capsys, host, shown, network):
+    # binds loopback whatever the host, as CI may have no IPv6
+    monkeypatch.setattr(server, "_listen", lambda *_: socket.create_server(("127.0.0.1", 0)))
+    monkeypatch.setattr(server.socket, "gethostname", lambda: "bench")
+    opened = []
+    monkeypatch.setattr(server.webbrowser, "open", opened.append)
+    name = "bracket\x1b]0;PWNED\x07"  # a cloned repo's name must not drive the terminal
+    monkeypatch.setattr(engine, "config", dataclasses.replace(engine.config, name=name))
+    ports = stub_uvicorn(monkeypatch)
+
+    asyncio.run(serve(engine, host, 0, watch=False, open_browser=True))
+    url = f"http://{shown}:{ports[0]}"
+    assert opened == [url]  # an address a browser can open, also for 0.0.0.0 and ::
+    err = capsys.readouterr().err
+    assert err.startswith(f"cadwatch: bracket?]0;PWNED? at {url}\n")
+    assert ("anyone on your network can see your models and your source code" in err) == network
+    refused = "other host names, such as a VPN or proxy name, are refused"
+    assert ("as bench, bench.local:" in err and refused in err) == network
+
+
+@pytest.mark.skipif(server.fcntl is None, reason="no store lock on Windows")
+def test_one_writer_per_store(engine, monkeypatch):
+    server_file = engine.store.directory / "server.json"
+    foreign = json.dumps({"pid": 1, "host": "127.0.0.1", "port": 1})  # pid 1 is never us
+
+    async def during(port):
+        assert read_json(server_file) == {"pid": os.getpid(), "host": "127.0.0.1", "port": port}
+        second = Engine(engine.config, Store(engine.store.directory))
+        held = re.escape(f"already using {engine.store.directory} at http://127.0.0.1:{port}")
+        with pytest.raises(OSError, match=f"^another cadwatch server is {held}$"):
+            await serve(second, "127.0.0.1", 0, watch=False)
+        # a read-only server needs no lock, and leaves server.json to the writer
+        await serve(Engine(engine.config, engine.store, read_only=True), "127.0.0.1", 0)
+        assert read_json(server_file)["port"] == port
+        server_file.write_text(foreign)  # as if another server had replaced it
+
+    stub_uvicorn(monkeypatch, during)
+    asyncio.run(serve(engine, "127.0.0.1", 0, watch=False))
+    assert server_file.read_text() == foreign  # only a file that names this process is removed
+
+    # a failed start releases the store and leaves the file alone; the port hint keeps one server
+    # per project
+    with socket.create_server(("127.0.0.1", 0)) as taken:
+        port = taken.getsockname()[1]
+        hint = (
+            f"port {port} is already in use on 127.0.0.1: stop the other server, or if it serves "
+            "another project, pick a free port with --port"
+        )
+        with pytest.raises(OSError, match=f"^{re.escape(hint)}$"):
+            asyncio.run(serve(engine, "127.0.0.1", port, watch=False))
+    assert server_file.read_text() == foreign
+    asyncio.run(serve(engine, "127.0.0.1", 0, watch=False))
+    assert not server_file.exists()
+
+
+@pytest.mark.skipif(server.fcntl is None, reason="no store lock on Windows")
+def test_a_filesystem_without_locks_serves_with_a_warning(engine, monkeypatch, caplog):
+    def no_locks(*_):
+        raise OSError(errno.ENOLCK, "No locks available")
+
+    monkeypatch.setattr(server.fcntl, "flock", no_locks)
+    ports = stub_uvicorn(monkeypatch)
+    asyncio.run(serve(engine, "127.0.0.1", 0, watch=False))
+    assert len(ports) == 1
+    assert "running without the one-writer guard" in caplog.text
+
+
+def test_server_file_names_the_bound_address(engine, monkeypatch):
+    seen = []
+
+    async def during(port):
+        seen.append(read_json(engine.store.directory / "server.json"))
+
+    stub_uvicorn(monkeypatch, during)
+    asyncio.run(serve(engine, "localhost", 0, watch=False))  # `cadwatch note` refuses host names
+    assert [info["host"] for info in seen] == ["127.0.0.1"]
+
+
+@pytest.mark.skipif(not hasattr(signal, "SIGHUP"), reason="no SIGHUP")
+@pytest.mark.parametrize("before", ["SIG_DFL", "SIG_IGN"])
+def test_sighup_is_handled_unless_ignored(engine, monkeypatch, before):
+    seen = []
+
+    async def during(port):
+        seen.append(signal.getsignal(signal.SIGHUP))
+
+    stub_uvicorn(monkeypatch, during)
+    old = signal.signal(signal.SIGHUP, getattr(signal, before))
+    try:
+        asyncio.run(serve(engine, "127.0.0.1", 0, watch=False))
+    finally:
+        signal.signal(signal.SIGHUP, old)
+    # handled, except under nohup (SIG_IGN): there the server outlives the terminal
+    assert (seen[0] == getattr(signal, before)) == (before == "SIG_IGN")

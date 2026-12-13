@@ -27,6 +27,15 @@ SPAWNER = """
     print("spawned")
     time.sleep(60)
 """
+# The same grandchild, off the entry's pipes, left running when the entry exits normally.
+LEAVER = """
+    import os, subprocess, sys, time
+    loop = "import time\\nfor _ in range(600): open('beat', 'a').write('x'); time.sleep(0.05)"
+    null = subprocess.DEVNULL
+    subprocess.Popen([sys.executable, "-c", loop], stdout=null, stderr=null)
+    while not os.path.exists("beat"):
+        time.sleep(0.01)
+"""
 
 
 def run(cfg, entry=ENTRY, **changes):
@@ -110,6 +119,7 @@ def test_exit_code_and_a_command_that_does_not_exist(project):
     assert missing.start_error == "command not found: cadwatch-no-such-command"
 
 
+@pytest.mark.slow
 def test_timeout_kills_the_process_group(project):
     cfg = project({ENTRY: SPAWNER})
     started = time.monotonic()
@@ -139,6 +149,34 @@ def test_cancelling_kills_the_process_group(project):
 
     asyncio.run(main())
     assert_stops_growing(beat)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX only, see run_entry")
+def test_a_helper_left_running_after_a_normal_exit_is_killed(project):
+    cfg = project({ENTRY: LEAVER})
+    result, _ = run(cfg)
+    assert (result.exit_code, result.timed_out) == (0, False)
+    assert_stops_growing(cfg.root / "beat")
+
+
+def test_an_entry_named_like_an_option_runs_as_a_file(project):
+    injected = "-cprint('INJECTED')#.py"
+    cfg = project(
+        {injected: "print('the file ran')", "-foo.py": "x = 1\nraise ValueError('boom')\n"}
+    )
+    assert builder.command_argv(cfg, "-foo.py") == [sys.executable, "./-foo.py"]
+
+    result, lines = run(cfg, entry=injected)
+    assert result.exit_code == 0 and lines == [("stdout", "the file ran")]
+
+    result, _ = run(cfg, entry="-foo.py")
+    err = parse_error(result, cfg.root)
+    assert (err["type"], err["entry"], err["file"], err["line"]) == (
+        "ValueError",
+        "-foo.py",
+        "-foo.py",
+        2,
+    )
 
 
 def test_the_outputs_directory_exists_before_the_command_runs(project):
@@ -316,6 +354,26 @@ def test_openscad_error(tmp_path, stderr):
     err = parse_error(canned(stderr), tmp_path)
     assert (err["type"], err["file"], err["line"]) == ("BuildError", "parts/a.scad", 12)
     assert err["message"] == stderr.strip().splitlines()[-1]
+
+
+TRACEBACK_HEAD = 'Traceback (most recent call last):\n  File "x.py", line 1, in <module>\n'
+
+
+@pytest.mark.parametrize(
+    "stderr",
+    [
+        "in file " * (1 << 17),  # SCAD_LOCATION, which was quadratic on this line
+        TRACEBACK_HEAD + '  File "' + '", line x' * (1 << 17),  # FRAME
+        TRACEBACK_HEAD + " " * (1 << 20) + "x",  # FRAME's leading whitespace
+        TRACEBACK_HEAD + "E" * (1 << 20) + "!",  # EXCEPTION
+        "\x1b[" + "1;" * (1 << 19),  # ANSI
+    ],
+    ids=["scad", "frame", "indent", "exception", "ansi"],
+)
+def test_parse_error_is_fast_on_a_1_mib_line(tmp_path, stderr):
+    started = time.monotonic()
+    parse_error(canned(stderr), tmp_path)
+    assert time.monotonic() - started < 2  # generous: about 10 ms each here
 
 
 def test_empty_stderr_timeout_and_start_error(tmp_path):

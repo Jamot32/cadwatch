@@ -6,7 +6,8 @@ File layout and defaults (see prompts/backend-fable.md, "Configuration"):
     [watch]   paths           default: the [build].entries globs (so the entries are watched)
               ignore          default []
               debounce_ms     default 400
-    [build]   entries         default ["parts/*.py"]
+    [build]   entries         default ["parts/*.py"]; an item starting with "!" excludes the
+                              files it matches, as in .gitignore: ["parts/*.py", "!parts/common.py"]
               command         default ["python", "{entry}"]
               timeout_s       default 120
               jobs            default 2
@@ -17,8 +18,9 @@ File layout and defaults (see prompts/backend-fable.md, "Configuration"):
 
 Validation (ConfigError, with a message naming the key): unknown top-level tables or keys are
 errors (typos must not pass silently); wrong types; debounce_ms < 0; timeout_s <= 0; jobs < 1;
-max_snapshots < 1; port outside 1..65535; empty command; empty entries; a glob that is absolute,
-has a trailing "/" or an empty, "." or ".." segment, or contains a backslash.
+max_snapshots < 1; port outside 1..65535; empty command; entries without a plain (non-"!") glob;
+a glob that is absolute, has a trailing "/" or an empty, "." or ".." segment, or contains a
+backslash (for a "!" item, the pattern after the "!"). "!" means nothing special anywhere else.
 
 Paths everywhere are relative to the root, posix style ("parts/bracket.py"), on every OS.
 """
@@ -101,7 +103,8 @@ class Config:
     watch_paths: tuple[str, ...]
     ignore: tuple[str, ...]  # [watch].ignore + ALWAYS_IGNORE + outputs
     debounce_ms: int
-    entry_globs: tuple[str, ...]
+    entry_globs: tuple[str, ...]  # the plain [build].entries globs
+    entry_excludes: tuple[str, ...]  # the "!" ones, without the "!"
     command: tuple[str, ...]
     timeout_s: float
     jobs: int
@@ -117,10 +120,13 @@ class Config:
         return any(match_glob(g, rel) for g in globs) and not is_ignored(rel, self.ignore)
 
     def is_entry(self, rel: str) -> bool:
-        """Pure path test: matches an entry glob and is not ignored. True for a deleted entry
-        too."""
-        globs = self.entry_globs
-        return any(match_glob(g, rel) for g in globs) and not is_ignored(rel, self.ignore)
+        """Pure path test: matches an entry glob, no "!" entry glob, and is not ignored. True for a
+        deleted entry too. A "!" file that is still watched is a shared module."""
+        return (
+            any(match_glob(g, rel) for g in self.entry_globs)
+            and not any(match_glob(g, rel) for g in self.entry_excludes)
+            and not is_ignored(rel, self.ignore)
+        )
 
     def watched_files(self) -> list[str]:
         """Existing files for which is_watched() holds, sorted.
@@ -229,9 +235,19 @@ def _parse(root: Path, data: dict) -> Config:
             raise ConfigError(f"{CONFIG_FILE}: [{table}].{key} must be {what}")
         return value
 
-    entries = tuple(
-        get("build", "entries", ["parts/*.py"], lambda v: _globs(v) and v, "a non-empty " + _GLOBS)
+    entries = get(
+        "build",
+        "entries",
+        ["parts/*.py"],
+        lambda v: (
+            _strs(v)
+            and _globs([g.removeprefix("!") for g in v])
+            and any(not g.startswith("!") for g in v)
+        ),
+        "a " + _GLOBS + ", at least one of them without a leading '!' (which excludes)",
     )
+    excludes = tuple(g[1:] for g in entries if g.startswith("!"))
+    entries = tuple(g for g in entries if not g.startswith("!"))
     outputs = tuple(get("capture", "outputs", [], _globs, "a " + _GLOBS))
     ignore = tuple(get("watch", "ignore", [], _globs, "a " + _GLOBS))
     return Config(
@@ -243,6 +259,7 @@ def _parse(root: Path, data: dict) -> Config:
             "watch", "debounce_ms", 400, lambda v: _int(v) and v >= 0, "an integer >= 0"
         ),
         entry_globs=entries,
+        entry_excludes=excludes,
         command=tuple(
             get(
                 "build",

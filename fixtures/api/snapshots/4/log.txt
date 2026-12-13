@@ -4,3 +4,4 @@ Traceback (most recent call last):
     hole(8, 8, hole_d),
                ^^^^^^
 NameError: name 'hole_d' is not defined. Did you mean: 'hole'?
+cadwatch: NameError: name 'hole_d' is not defined. Did you mean: 'hole'? (parts/bracket.py:20)

@@ -142,8 +142,9 @@ def built_entries(store_dir: Path) -> list[list[str]]:
     ]
 
 
-def test_replays_the_commits_that_touched_watched_files(repo, git_env, capsys):
+def test_replays_the_commits_that_touched_watched_files(repo, git_env, capsys, monkeypatch):
     root, shas = repo
+    monkeypatch.chdir(root)
     head = git(root, "rev-parse", "HEAD")
     assert git(root, "status", "--porcelain") == ""
 
@@ -225,7 +226,7 @@ def test_revision_ranges(repo, tmp_path, rev_range, expected):
     assert [s["note"] for s in snapshots(tmp_path / "replay")] == expected
 
 
-def test_project_in_a_subdirectory_with_unusual_names(tmp_path, capsys):
+def test_project_in_a_subdirectory_with_unusual_names(tmp_path, capsys, monkeypatch):
     top = init(tmp_path / "top")
     sub = "sub dir/projé"
     commit(
@@ -246,6 +247,7 @@ def test_project_in_a_subdirectory_with_unusual_names(tmp_path, capsys):
     repaired = {f"{sub}/cadwatch.toml": TOML, f"{sub}/parts/ä b.py": show("meshes/y.stl") + "#\n"}
     commit(top, "Repair the config", repaired, 4)
     root = top / sub
+    monkeypatch.chdir(root / "parts")  # replay-git finds the project from any directory in it
 
     assert gitreplay.run(root, None, 0, root / ".cadwatch-replay") == 0
 
@@ -255,7 +257,7 @@ def test_project_in_a_subdirectory_with_unusual_names(tmp_path, capsys):
     assert [f["path"] for f in snaps[1]["files"]] == ["parts/ä b.py"]
     assert all(s["status"] == "ok" for s in snaps) and snaps[1]["changed_parts"] == ["part"]
     out, err = capsys.readouterr()
-    assert out == "cadwatch serve --store .cadwatch-replay --no-watch\n"
+    assert out == "cadwatch serve --store ../.cadwatch-replay --no-watch\n"  # from parts/
     # a commit's broken cadwatch.toml gives way to the current one
     assert "Grow ä b (ignoring its invalid cadwatch.toml: unknown table [bogus]) -> ok" in err
 
@@ -295,6 +297,57 @@ def test_branches_and_merges(tmp_path):
         "a": hashes["Grow a on main"]["a"],
         "b": hashes["Grow b on a branch"]["b"],
     }
+
+
+def test_a_shared_module_rebuilds_everything_only_when_it_differs(tmp_path):
+    """The merge lists the branch's lib/shared.py change, but the snapshot before it, the
+    branch's own, already holds those bytes: only the entry that differs is rebuilt."""
+    root = init(tmp_path / "repo")
+    a, b = "parts/a.py", "parts/b.py"
+    start = {
+        "cadwatch.toml": TOML,
+        "meshes/a1.stl": box(10),
+        "meshes/a2.stl": box(20),
+        "lib/shared.py": "SIZE = 1\n",
+        a: show("meshes/a1.stl", "a"),
+        b: show("meshes/a1.stl", "b"),
+    }
+    commit(root, "Start", start, 1)
+    git(root, "checkout", "-q", "-b", "side")
+    commit(root, "Tune the shared module on a branch", {"lib/shared.py": "SIZE = 2\n"}, 2)
+    git(root, "checkout", "-q", "main")
+    commit(root, "Grow a on main", {a: show("meshes/a2.stl", "a")}, 3)
+    git(root, "merge", "-q", "--no-ff", "-m", "Merge", "side")
+
+    assert gitreplay.run(root, None, 0, tmp_path / "replay") == 0
+
+    notes = ["Start", "Grow a on main", "Tune the shared module on a branch", "Merge"]
+    assert [s["note"] for s in snapshots(tmp_path / "replay")] == notes
+    assert snapshots(tmp_path / "replay")[-1]["trigger"]["files"] == ["lib/shared.py", a]
+    assert built_entries(tmp_path / "replay") == [[a, b], [a], [a, b], [a]]
+
+
+def test_any_byte_but_nul_in_subjects_and_paths(tmp_path, capsys):
+    """A record is found by field position: no subject or path passes for the start of one,
+    so none reaches git as an option or crashes the replay."""
+    root = init(tmp_path / "repo")
+    fake = "\x01" + "f" * 40  # how a record began when records were found by a marker byte
+    a1, a2 = show("meshes/a1.stl", "a"), show("meshes/a2.stl", "a")
+    start = {"cadwatch.toml": TOML, "meshes/a1.stl": box(10), "meshes/a2.stl": box(20)}
+    subjects = ["Start", "evil\x01--output=victim.txt", f"a\x01b{fake}"]
+    commit(root, subjects[0], {**start, "parts/a.py": a1}, 1)
+    commit(root, subjects[1], {"parts/a.py": a2, "1": "", "2": "", "3": ""}, 2)
+    commit(root, subjects[2], {"parts/a.py": a1, f"0/x{fake}": "", "1": "1"}, 3)
+    (root / "victim.txt").write_text("important\n")  # untracked, in the user's working tree
+
+    assert gitreplay.run(root, None, 0, tmp_path / "replay") == 0
+
+    snaps = snapshots(tmp_path / "replay")
+    assert [s["note"] for s in snaps] == subjects
+    assert [s["trigger"]["files"] for s in snaps] == [["parts/a.py"]] * 3
+    assert all(s["status"] == "ok" for s in snaps)
+    assert (root / "victim.txt").read_text() == "important\n"
+    assert "skipped" not in capsys.readouterr().err
 
 
 def test_refusals_exit_1_with_a_message(repo, tmp_path, project, capsys, monkeypatch):

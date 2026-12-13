@@ -8,25 +8,41 @@ Only the standard library and cadwatch.config are imported at the top, so `--hel
 from __future__ import annotations
 
 import argparse
+import ast
 import glob
 import http.client
+import ipaddress
 import json
 import os
+import posixpath
 import re
+import shutil
 import sys
+import textwrap
 import urllib.error
 import urllib.request
+import warnings
 from pathlib import Path
 
 from . import __version__
-from .config import CONFIG_FILE, ConfigError, load_config
+from .config import ALWAYS_IGNORE, CONFIG_FILE, ConfigError, load_config
 
 SERVER_FILE = "server.json"  # = server.SERVER_FILE, which can't be imported without starlette
 STORE_DIR = ".cadwatch"
 REPLAY_DIR = ".cadwatch-replay"
 MAX_NOTE = 2000
 SKIP_DIRS = {"node_modules", "__pycache__", "build", "dist", "venv", "env", "site-packages"}
-CAD_IMPORT = re.compile(r"^[ \t]*(?:import|from)[ \t]+(?:build123d|cadquery)\b", re.MULTILINE)
+# a script: imports build123d, CadQuery or the capture shim (or such a script, see _init)
+CAD_IMPORT = re.compile(
+    r"^[ \t]*(?:import|from)[ \t]+(?:build123d|cadquery|cadwatch_capture)\b", re.MULTILINE
+)
+# only for init's "call show()" hint: a text search, so a show( in a comment counts too
+CAPTURES = re.compile(r"\b(?:show|step)\(|\bcadwatch_capture\b")  # \b: not export_step(
+# never an entry
+NOT_ENTRY = re.compile(r"(?:^|/)(?:__init__|conftest|test_[^/]*|[^/]*_test)\.py$")
+# shortcut: one use<>/include<> per line, resolved next to the including file only (not
+# OPENSCADPATH or library directories); widen if vendored libraries come out as entries
+SCAD_USE = re.compile(r"^[ \t]*(?:use|include)[ \t]*<([^>\n]+)>", re.MULTILINE)
 
 TEMPLATE = """\
 # cadwatch configuration, written by `cadwatch init`.
@@ -39,13 +55,15 @@ name = {name}
 # Saving any of these files triggers a build. A changed entry rebuilds itself; any other
 # watched file (a shared module) rebuilds every entry.
 paths = {watch}
-# Always ignored as well: .cadwatch/, .git/, __pycache__, *.pyc, editor swap files and
-# the capture.outputs globs.
+# Always ignored as well, with the capture.outputs globs:
+{always}
 ignore = []
 debounce_ms = 400  # wait this long after the last change before building
 
 [build]
 # Scripts that produce geometry. Each one runs in its own process, from this directory.
+# An item starting with "!" excludes what it matches, as in .gitignore: such a file (a shared
+# module) is still watched, and saving it rebuilds every entry.
 entries = {entries}
 # The command for one entry, never run through a shell: {{entry}} is the entry's path,
 # {{stem}} its file name without the extension. For Python scripts, the first item must be
@@ -149,6 +167,9 @@ def _parser() -> argparse.ArgumentParser:
     cmd = command("note", _note, "attach a note to the next build of the running server")
     cmd.add_argument("text")
     cmd.add_argument("--author", default="agent", help="default: agent")
+    cmd.add_argument(
+        "--store", type=Path, help=f"the server's --store, if any (default: <root>/{STORE_DIR})"
+    )
 
     cmd = command("demo", _demo, "watch a scripted agent build a bracket")
     cmd.add_argument("--speed", type=_SPEED, default=1.0, help="time scale (default: 1.0)")
@@ -191,10 +212,25 @@ def _fail(message: str) -> int:
     return 1
 
 
+def _printable(text: str) -> str:
+    """text with control characters, such as terminal escape sequences, replaced by "?"."""
+    return "".join(c if c.isprintable() else "?" for c in text)
+
+
 def find_root() -> Path:
-    """The nearest directory, from the current one upwards, holding cadwatch.toml; else the cwd."""
+    """The nearest directory, from the current one upwards, holding cadwatch.toml; else the cwd.
+
+    On POSIX a parent's cadwatch.toml counts only when you own it, so one that someone else put in
+    a shared directory such as /tmp never has its command run as you (like git's safe.directory).
+    """
     cwd = Path.cwd().resolve()
-    return next((d for d in (cwd, *cwd.parents) if (d / CONFIG_FILE).is_file()), cwd)
+    for d in (cwd, *cwd.parents):
+        config = d / CONFIG_FILE
+        if config.is_file() and (
+            d == cwd or os.name != "posix" or config.stat().st_uid == os.getuid()
+        ):
+            return d
+    return cwd
 
 
 # ---- init -------------------------------------------------------------------------------------
@@ -204,17 +240,43 @@ def _init(args) -> int:
     root = Path.cwd().resolve()
     path = root / CONFIG_FILE
     if path.exists():
-        return _fail(f"{path} already exists; not overwriting it")
+        return _fail(_printable(f"{path} already exists; not overwriting it"))
 
-    py, scad = _scan(root)
+    files = _scan(root)
+    scripts = {f for f, text in files.items() if f.endswith(".py") and CAD_IMPORT.search(text)}
+    scad = [f for f in files if f.endswith(".scad")]
     outputs: list[str] = []
-    if py:
-        found = f"{len(py)} build123d/CadQuery script(s)"
-        entries, watch = _globs(py, "py")
+    hints = []
+    if scripts:
+        found, ext = "build123d/CadQuery script(s)", "py"
+        # tests and the like import parts to check them, so they make nothing a shared module
+        uses = {f: deps for f, deps in _imports(files).items() if not NOT_ENTRY.search(f)}
+        # a file that gets build123d only through a helper beside it ("from common import *") is
+        # a script; a tool elsewhere that imports a part is not, or the part would become its module
+        while more := {
+            f
+            for f, deps in uses.items()
+            if f not in scripts
+            and any(posixpath.dirname(d) == posixpath.dirname(f) for d in deps & scripts)
+        }:
+            scripts |= more
+        sources = sorted(scripts)
+        if not any(CAPTURES.search(files[f]) for f in sources):
+            hints.append(
+                "None of these scripts calls show() or step() yet: add show(part) to each script "
+                "that makes a part, or its builds find no geometry (see `cadwatch agent-snippet`)."
+            )
         command = [_python(), "{entry}"]
     elif scad:
-        found = f"{len(scad)} OpenSCAD file(s)"
-        entries, watch = _globs(scad, "scad")
+        found, ext, sources = "OpenSCAD file(s)", "scad", scad
+        # OpenSCAD looks for use<>/include<> paths next to the including file first
+        uses = {
+            f: {
+                posixpath.normpath(posixpath.join(posixpath.dirname(f), name))
+                for name in SCAD_USE.findall(files[f])
+            }
+            for f in scad
+        }
         command = ["openscad", "-o", "out/{stem}.stl", "{entry}"]
         outputs = ["out/**/*.stl"]
         (root / "out").mkdir(exist_ok=True)  # openscad does not create the output directory
@@ -222,6 +284,29 @@ def _init(args) -> int:
         found = ""
         entries, watch = ["parts/*.py"], ["parts/**/*.py"]
         command = [_python(), "{entry}"]
+    if found:
+        found = f"{len(sources)} {found}"
+        # shortcut: one level, so a helper's own helper in another top directory is not watched;
+        # follow the imports down if that shows up
+        used = {p for f in sources for p in uses.get(f, ()) if p in files}
+        eligible = [f for f in sources if not NOT_ENTRY.search(f)] or sources
+        # an import cycle leaves no entry: build them all rather than nothing
+        chosen = [f for f in eligible if f not in used] or eligible
+        dirs = {posixpath.dirname(f) for f in chosen}
+        same = [f for f in files if f.endswith("." + ext) and posixpath.dirname(f) in dirs]
+        excluded = [f for f in same if f not in chosen]
+        if excluded:
+            hints.insert(
+                0,
+                "Shared modules, listed with ! in [build].entries (watched, not built on their "
+                f"own; saving one rebuilds every entry): {', '.join(excluded)}",
+            )
+        entries, watch = _globs(chosen, excluded, [*chosen, *sorted(used)], ext)
+    if command[0] in ("python", "python3"):
+        hints.append(
+            f"No virtualenv or conda environment is active, so [build].command runs "
+            f"`{command[0]}`: make it the interpreter that has build123d or CadQuery."
+        )
 
     def toml(value) -> str:
         return json.dumps(value, ensure_ascii=False)  # also a valid TOML string or array
@@ -232,13 +317,20 @@ def _init(args) -> int:
         entries=toml(entries),
         command=toml(command),
         outputs=toml(outputs),
+        always=textwrap.fill(
+            ", ".join(ALWAYS_IGNORE),
+            100,
+            initial_indent="# ",
+            subsequent_indent="# ",
+            break_on_hyphens=False,
+        ),
     )
     created = False
     try:
         with path.open("x", encoding="utf-8") as f:  # "x": never replaces an existing file
             created = True
             f.write(text)
-        config = load_config(root)
+        load_config(root)
     except (OSError, ValueError) as e:  # ConfigError and UnicodeEncodeError are ValueErrors
         if created:
             path.unlink(missing_ok=True)
@@ -249,15 +341,11 @@ def _init(args) -> int:
     else:
         print("Found no build123d, CadQuery or OpenSCAD scripts here, so these are the defaults.")
     print(f"Wrote {CONFIG_FILE}:")
-    print(f"  entries  {', '.join(entries)}")
-    print(f"  watch    {', '.join(watch)}")
-    print(f"  command  {' '.join(command)}")
-    extra = sorted(set(config.entries()) - set(py + scad))
-    if extra:
-        print(
-            f"The entries also match {', '.join(extra)}, which will be built on every change "
-            f"too; move helper modules elsewhere or narrow [build].entries in {CONFIG_FILE}."
-        )
+    print(_printable(f"  entries  {', '.join(entries)}"))
+    print(_printable(f"  watch    {', '.join(watch)}"))
+    print(_printable(f"  command  {' '.join(command)}"))
+    for hint in hints:
+        print(_printable(hint))
     if not found:
         print(f"Edit [build] and [watch] in {CONFIG_FILE} to point at your CAD scripts.")
     _gitignore(root, args.yes)
@@ -265,44 +353,94 @@ def _init(args) -> int:
     return 0
 
 
-def _scan(root: Path) -> tuple[list[str], list[str]]:
-    """Relative paths of the build123d/CadQuery Python scripts and of the OpenSCAD files."""
-    py, scad = [], []
+def _scan(root: Path) -> dict[str, str]:
+    """Every .py and .scad file by relative path, sorted, with its text ("" when unreadable)."""
+    found = {}
     for top, dirs, names in os.walk(root):
         dirs[:] = [d for d in dirs if not d.startswith(".") and d not in SKIP_DIRS]
         base = Path(top).relative_to(root).as_posix()
         prefix = "" if base == "." else base + "/"
         for name in names:
-            if name.endswith(".scad"):
-                scad.append(prefix + name)
-            elif name.endswith(".py"):
+            if name.endswith((".py", ".scad")):
                 try:
-                    source = Path(top, name).read_text(encoding="utf-8", errors="replace")
+                    text = Path(top, name).read_text(encoding="utf-8", errors="replace")
                 except OSError:
+                    text = ""
+                found[prefix + name] = text
+    return dict(sorted(found.items()))
+
+
+def _imports(files: dict[str, str]) -> dict[str, set[str]]:
+    """The files of `files` each .py file imports, by module name, looked up in the importer's
+    directory (where Python finds it when the script runs) and the root. A file that does not
+    parse imports nothing."""
+    # shortcut: no src/ layouts or sys.path edits; add their directories if helpers in them
+    # come out as entries
+    graph = {}
+    for f, text in files.items():
+        if not f.endswith(".py"):
+            continue
+        here = posixpath.dirname(f)
+        try:
+            with warnings.catch_warnings():  # a "\d" in the user's code must not print a warning
+                warnings.simplefilter("ignore")
+                nodes = list(ast.walk(ast.parse(text)))
+        except (SyntaxError, ValueError, RecursionError):  # ValueError: a NUL byte (3.10, 3.11)
+            nodes = []
+        paths = set()
+        for node in nodes:
+            if isinstance(node, ast.Import):
+                bases, mods = (here, ""), [a.name for a in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                up = here.split("/") if here else []
+                if node.level - 1 > len(up):
                     continue
-                if CAD_IMPORT.search(source):
-                    py.append(prefix + name)
-    return sorted(py), sorted(scad)
+                # "from . import x": x may be a module of the package, like "from pkg import x"
+                bases = (
+                    (here, "") if not node.level else ("/".join(up[: len(up) + 1 - node.level]),)
+                )
+                mod = node.module or ""
+                mods = [mod, *(f"{mod}.{a.name}".lstrip(".") for a in node.names)]
+            else:
+                continue
+            paths |= {
+                posixpath.join(b, m.replace(".", "/") + ".py") for b in bases for m in mods if m
+            }
+        graph[f] = {p for p in paths if p in files and p != f}
+    return graph
 
 
-def _globs(files: list[str], ext: str) -> tuple[list[str], list[str]]:
-    """Entry globs (one per directory holding entries) and watch globs (one per top directory)."""
-    dirs = sorted({f.rpartition("/")[0] for f in files})
-    tops = sorted({d.partition("/")[0] for d in dirs})
-    entries = [f"{glob.escape(d)}/*.{ext}" if d else f"*.{ext}" for d in dirs]
+def _globs(
+    entries: list[str], excluded: list[str], watched: list[str], ext: str
+) -> tuple[list[str], list[str]]:
+    """Entry globs and watch globs.
+
+    Each directory holding entries gets "dir/*.ext", followed by "!dir/file.ext" for each of the
+    `excluded` files in it, so a script added there later is an entry without editing the config.
+    The watch globs are one "top/**/*.ext" per top directory of `watched` (the entries and the
+    shared modules).
+    """
+    globs = []
+    # shortcut: glob.escape leaves a leading "!" alone, so a directory named "!x" reads as an
+    # exclusion; fnmatch has no exact escape for it, so handle it only if such a project shows up
+    for d in sorted({posixpath.dirname(f) for f in entries}):
+        globs.append(f"{glob.escape(d)}/*.{ext}" if d else f"*.{ext}")
+        globs += ["!" + glob.escape(f) for f in excluded if posixpath.dirname(f) == d]
+    tops = sorted({f.rpartition("/")[0].partition("/")[0] for f in watched})
     watch = [f"{glob.escape(t)}/**/*.{ext}" if t else f"*.{ext}" for t in tops]
-    return entries, watch
+    return globs, watch
 
 
 def _python() -> str:
-    """The active virtualenv's or conda env's interpreter, else "python"."""
+    """The active virtualenv's or conda env's interpreter, else "python", or "python3" when there
+    is no "python" on PATH (as on stock macOS, Debian and Ubuntu)."""
     exes = ("Scripts/python.exe", "python.exe") if os.name == "nt" else ("bin/python",)
     for prefix in filter(None, (os.environ.get("VIRTUAL_ENV"), os.environ.get("CONDA_PREFIX"))):
         for exe in exes:
             python = Path(prefix) / exe
             if python.is_file():  # not resolved: following the symlink would leave the env
                 return str(python)
-    return "python"
+    return "python" if shutil.which("python") else "python3"
 
 
 def _gitignore(root: Path, yes: bool) -> None:
@@ -364,16 +502,15 @@ def _serve(args) -> int:
 def _demo(args) -> int:
     from . import demo
 
-    try:
-        return demo.run(
-            speed=args.speed,
-            export=args.export_fixtures,
-            host=args.host,
-            port=args.port,
-            open_browser=args.open,
-        )
-    except KeyboardInterrupt:
-        return 0
+    # no KeyboardInterrupt handler: the live demo handles its own, and an interrupted export
+    # must reach main() and exit 130, not 0
+    return demo.run(
+        speed=args.speed,
+        export=args.export_fixtures,
+        host=args.host,
+        port=args.port,
+        open_browser=args.open,
+    )
 
 
 def _replay(args) -> int:
@@ -399,18 +536,31 @@ def _note(args) -> int:
         return _fail(f"the note is {len(text)} characters long; the limit is {MAX_NOTE}")
 
     root = find_root()
-    path = root / STORE_DIR / SERVER_FILE
+    path = (args.store or root / STORE_DIR) / SERVER_FILE
     try:
         info = json.loads(path.read_text(encoding="utf-8"))
         host, port = info["host"], info["port"]
-        if not isinstance(host, str) or not isinstance(port, int):
-            raise TypeError("host must be a string and port an integer")
-    except FileNotFoundError:
-        return _fail(f"no cadwatch server is running for {root}; start one with: cadwatch serve")
-    except (OSError, ValueError, KeyError, TypeError) as e:
+        if not isinstance(host, str) or type(port) is not int or not 1 <= port <= 65535:
+            raise TypeError("host must be a string and port an integer from 1 to 65535")
+    except FileNotFoundError:  # a --no-watch server writes no server.json
+        return _fail(
+            f"no cadwatch server that builds is running for {root} (a --no-watch server takes no "
+            "notes); start one with: cadwatch serve (for a server started with --store DIR, pass "
+            "the same --store DIR to note)"
+        )
+    except (OSError, ValueError, KeyError, TypeError, RecursionError) as e:
         return _fail(f"cannot read {path}: {e!r}")
-    if host in ("", "0.0.0.0", "::"):  # listening everywhere, so reachable locally
-        host = "127.0.0.1"
+    # listening everywhere, so reachable locally; the server binds "::" IPv6-only
+    host = {"": "127.0.0.1", "0.0.0.0": "127.0.0.1", "::": "::1"}.get(host, host)
+    # server.json can be stale, committed or planted: never send a note to a host name
+    if host != "localhost":
+        try:
+            ipaddress.ip_address(host)
+        except ValueError:
+            return _fail(
+                f"{path} names the host {host!r}; cadwatch note only sends to localhost or an "
+                "IP address"
+            )
     if ":" in host:  # IPv6
         host = f"[{host}]"
     url = f"http://{host}:{port}/api/notes"
@@ -429,9 +579,9 @@ def _note(args) -> int:
     except urllib.error.HTTPError as e:
         try:
             message = json.loads(e.read())["message"]
-        except (OSError, ValueError, KeyError, TypeError):  # not cadwatch, or not JSON
+        except (OSError, ValueError, KeyError, TypeError, RecursionError):  # not cadwatch's JSON
             message = f"HTTP {e.code} {e.reason}"
-        return _fail(f"the server at {url} refused the note: {message}")
+        return _fail(_printable(f"the server at {url} refused the note: {message}"))
     except http.client.HTTPException as e:  # something other than cadwatch holds the port
         return _fail(f"{url} did not answer like a cadwatch server ({e!r}); {path} may be stale")
     except OSError as e:  # URLError, timeouts

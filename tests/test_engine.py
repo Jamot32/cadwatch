@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
+import shutil
 import sys
 from functools import cache
 
@@ -246,6 +248,7 @@ def test_first_build(project, fake):
     contract.check_session(session)
     assert (session["status"], session["build"], session["latest_seq"]) == ("idle", None, 1)
     assert session["entries"] == [A, B] and session["read_only"] is False
+    assert session["watching"] == ["parts/**/*.py", "lib/**/*.py", "parts/*.py"]
 
 
 def test_seq_goes_up_by_one_per_completed_build(project, fake):
@@ -367,6 +370,33 @@ def test_changes_during_a_build_queue_exactly_one_follow_up(project, fake):
     assert fake.runs == [A, B, A, B]
 
 
+def test_a_file_deleted_during_the_build_that_froze_it_is_built_again(project, fake):
+    h = Harness(project(FILES))
+    scratch = "parts/scratch.py"
+
+    async def body():
+        h.engine.start()
+        await h.engine.wait_idle()
+        entered, release = asyncio.Event(), asyncio.Event()
+        fake.scripts[scratch] = [("call", entered.set), ("wait", release), ("show", "s", 10)]
+        write(h.cfg, scratch, "s = 1\n")
+        h.engine.files_changed([scratch])
+        await entered.wait()
+        (h.cfg.root / scratch).unlink()  # known only to the running build, which froze it
+        h.engine.files_changed([scratch])
+        release.set()
+        await h.engine.wait_idle()
+
+    h.play(body)
+    assert [d["files"] for d in h.named("file_changed")] == [[scratch], [scratch]]
+    three = h.latest()
+    assert (three["seq"], statuses(three)[scratch], names(three)) == (
+        3,
+        "deleted",
+        ["a/part", "b/part"],
+    )
+
+
 # ---- errors --------------------------------------------------------------------------------
 
 
@@ -409,6 +439,32 @@ def test_a_failed_entry_keeps_its_last_good_parts_as_stale(project, fake):
     assert [(p["stale"], p["changed"]) for p in fixed["parts"]] == [(False, True), (False, False)]
 
 
+def test_an_entry_that_never_built_keeps_its_error_until_it_builds(project, fake):
+    h = Harness(project(FILES))
+    fake.scripts[A] = FAIL
+
+    async def body():
+        h.engine.start()
+        await h.engine.wait_idle()
+        one, two = h.latest(), await h.change(B)  # a has no parts: only its error shows it fails
+        fake.scripts[B] = [("start_error", "command not found: python")]
+        three = await h.change(B)  # a fresh error comes first
+        fake.scripts[A] = fake.scripts[B] = Fake.DEFAULT
+        four = await h.change(A)
+        return one, two, three, four
+
+    one, two, three, four = h.play(body)
+    assert (one["status"], one["error"]["entry"], names(one)) == ("error", A, ["part"])
+    assert (two["status"], two["error"], two["error_summary"]) == (
+        "error", one["error"], one["error_summary"],
+    )  # fmt: skip
+    assert names(two) == ["part"] and two["parts"][0]["entry"] == B
+    assert (three["error"]["type"], three["error"]["entry"]) == ("CommandError", B)
+    # a built; b was not rebuilt and has last good parts, now stale: "ok", as with any stale part
+    assert (four["status"], four["error"]) == ("ok", None)
+    assert [(p["entry"], p["stale"]) for p in four["parts"]] == [(A, False), (B, True)]
+
+
 @pytest.mark.parametrize(
     "script, kind",
     [
@@ -433,6 +489,8 @@ def test_failure_types_on_a_first_build(project, fake, script, kind):
     assert snap["error_summary"] == builder.summarize_error(error)
     if kind == "NoGeometry":
         assert "show(" in error["message"] and "capture.outputs" in error["message"]
+    if kind == "MeshError":  # names the show() call, not the shim's numbered copy 0001.stl
+        assert error["message"] == "part 'raw': holds no triangles"
     line = f"cadwatch: {snap['error_summary']}"
     assert line in h.store.log(1).splitlines()
     logged = [(d["entry"], d["stream"], d["line"]) for d in h.named("build_log")]
@@ -486,6 +544,39 @@ def test_part_names_are_unique_and_stable(project, fake):
     assert carried["parts"] == [{**p, "changed": False} for p in twice["parts"]]
     assert carried["geometry_changed"] is False
     assert names(gone) == ["part", "part-2", "other"]
+
+
+def test_part_names_stay_put_for_entries_that_share_a_stem(project, fake):
+    sub, c = "parts/sub/a.py", "parts/c.py"
+    wide = toml().replace('entries = ["parts/*.py"]', 'entries = ["parts/**/*.py"]')
+    h = Harness(project({**FILES, sub: "s = 1\n"}, wide))
+
+    async def body():
+        h.engine.start()
+        await h.engine.wait_idle()
+        first = h.latest()
+        fake.scripts[sub] = FAIL
+        failed = await h.rebuild([sub])
+        rebuilt = await h.rebuild([A])
+        write(h.cfg, c, "c = 1\n")
+        h.engine.files_changed([c])
+        await h.engine.wait_idle()
+        added = h.latest()
+        (h.cfg.root / c).unlink()
+        h.engine.files_changed([c])
+        await h.engine.wait_idle()
+        return first, failed, rebuilt, added, h.latest()
+
+    snaps = h.play(body)
+    for snap in snaps:
+        contract.check_snapshot(snap)  # names are unique
+    first, failed, rebuilt, added, removed = snaps
+    same = ["parts/a.py/part", "b/part", "parts/sub/a.py/part"]
+    assert names(first) == names(failed) == names(rebuilt) == names(removed) == same
+    assert names(added) == ["parts/a.py/part", "b/part", "c/part", "parts/sub/a.py/part"]
+    for snap in (failed, rebuilt):
+        assert (snap["geometry_changed"], snap["changed_parts"]) == (False, [])
+    assert (added["changed_parts"], removed["changed_parts"]) == (["c/part"], [])
 
 
 def test_steps(project, fake):
@@ -565,6 +656,32 @@ def test_notes(project, fake):
     ]  # fmt: skip
 
 
+def test_the_snapshot_event_is_the_row_the_store_serves(project, fake):
+    h = Harness(project(FILES))
+    h.engine.add_note("\ud800 cut off mid-character")  # as `cadwatch note` passes on a bad byte
+    h.boot()
+    assert h.named("snapshot") == h.store.summaries()
+    assert h.named("snapshot")[0]["note"] == "? cut off mid-character"
+
+
+def test_notes_posted_before_a_restart_attach_to_the_next_build(project, fake):
+    cfg = project(FILES)
+    saved = cfg.root / ".cadwatch" / "pending-notes.json"
+    Harness(cfg).engine.add_note("before the restart")
+    h = Harness(cfg)
+    h.boot()
+    assert [n["text"] for n in h.latest()["notes"]] == ["before the restart"]
+    assert json.loads(saved.read_text()) == []
+
+    for damaged, kept in [
+        ('[{"text": "cut sh', []),
+        ('[{"text": 1}, "x", {"at": "t", "author": "a", "text": "ok"}]', ["ok"]),
+    ]:
+        saved.write_text(damaged)
+        h = Harness(cfg)
+        assert [n["text"] for n in h.play(h.rebuild)["notes"]] == kept
+
+
 def test_file_statuses_and_a_deleted_entry(project, fake):
     h = Harness(project(FILES))
 
@@ -624,6 +741,56 @@ def test_startup_builds_only_when_the_disk_differs_from_the_store(project, fake)
     assert statuses(snap)[B] == "modified"
 
 
+def test_startup_builds_every_entry_when_the_build_config_changed(project, fake):
+    extra = "parts/extra/e.py"  # watched, but not an entry at first
+    cfg = project({**FILES, extra: "e = 1\n"})
+    fake.scripts[A] = [("step", "base", 5), ("show", "pa", 10)]
+    Harness(cfg).boot()
+
+    def boot(toml_text: str):
+        h = Harness(project(toml=toml_text))
+        h.boot()
+        snap = h.latest()
+        assert {p["entry"] for p in snap["parts"]} <= set(h.engine.session()["entries"])
+        return snap["seq"], snap["trigger"]["kind"], [p["entry"] for p in snap["parts"]], snap
+
+    wide = toml().replace('entries = ["parts/*.py"]', 'entries = ["parts/**/*.py"]')
+    assert boot(wide)[:3] == (2, "initial", [A, B, extra])
+    narrow = toml().replace('entries = ["parts/*.py"]', 'entries = ["parts/extra/*.py"]')
+    seq, kind, entries, snap = boot(narrow)
+    assert (seq, kind, entries, snap["steps"]) == (3, "initial", [extra], [])
+    assert boot(narrow)[0] == 3  # nothing changed: nothing built
+    assert boot(narrow + "timeout_s = 30\n")[:2] == (4, "initial")
+    (cfg.root / ".cadwatch" / "build-config.json").unlink()  # a store from an older cadwatch
+    assert boot(narrow + "timeout_s = 30\n")[:2] == (5, "initial")
+
+
+def test_a_failed_build_is_retried_on_restart_and_on_a_resave(project, fake):
+    cfg = project(FILES)
+    fake.scripts[A] = FAIL
+    Harness(cfg).boot()
+    fake.scripts[A] = Fake.DEFAULT  # say, the user installed build123d
+    h = Harness(cfg)
+
+    async def body():
+        h.engine.start()  # the sources did not change, but the last build failed
+        await h.engine.wait_idle()
+        h.engine.files_changed([A])  # the same bytes after a good build: skipped
+        await h.engine.wait_idle()
+        fake.scripts[A] = FAIL
+        await h.rebuild([A])
+        fake.scripts[A] = Fake.DEFAULT
+        h.engine.files_changed([LIB])  # the same bytes, nothing to build: skipped
+        await h.engine.wait_idle()
+        h.engine.files_changed([A])  # the same bytes after a failed build: built again
+        await h.engine.wait_idle()
+
+    h.play(body)
+    rows = [(s["trigger"]["kind"], s["status"]) for s in h.store.summaries()]
+    assert rows == [("initial", "error"), ("initial", "ok"), ("manual", "error"), ("file", "ok")]
+    assert h.named("build_started")[-1]["entries"] == [A]
+
+
 def test_skips_unchanged_sources_and_labels_demo_builds(project, fake):
     h = Harness(project(FILES), file_trigger="demo")
 
@@ -634,10 +801,15 @@ def test_skips_unchanged_sources_and_labels_demo_builds(project, fake):
         await h.engine.wait_idle()
         assert h.store.latest_seq == 1 and len(h.named("build_started")) == 1
         await h.change(A)
+        write(h.cfg, A, "a = 9\n")
+        h.engine.files_changed([A, LIB])  # the shared module saved with the same bytes
+        await h.engine.wait_idle()
+        assert h.named("build_started")[-1]["entries"] == [A]
         await h.rebuild()  # manual rebuilds always build
 
     h.play(body)
-    assert [s["trigger"]["kind"] for s in h.store.summaries()] == ["initial", "demo", "manual"]
+    kinds = [s["trigger"]["kind"] for s in h.store.summaries()]
+    assert kinds == ["initial", "demo", "demo", "manual"]
 
 
 def test_the_temp_file_of_an_atomic_save_is_not_a_changed_file(project, fake):
@@ -658,6 +830,40 @@ def test_the_temp_file_of_an_atomic_save_is_not_a_changed_file(project, fake):
     assert [d["files"] for d in h.named("file_changed")] == [[A], [B]]
     assert [s["trigger"]["files"] for s in h.store.summaries()] == [[], [A], [B]]
     assert h.named("build_started")[1]["entries"] == [A]
+
+
+def test_files_changed_takes_any_path_and_keeps_the_watched_files_at_or_under_it(project, fake):
+    h = Harness(project({**FILES, "lib/shapes/size.py": "s = 1\n", "lib/shapes/notes.txt": "x"}))
+    root, elsewhere = h.cfg.root, h.cfg.root.parent / "elsewhere"
+    write(h.cfg, "notes.txt", "x")
+    write(h.cfg, "docs/readme.md", "x")
+
+    async def body():
+        h.engine.start()
+        await h.engine.wait_idle()
+        h.engine.files_changed(["notes.txt", "docs", "lib/shapes/notes.txt", "."])  # unwatched
+        os.rename(root / "lib/shapes", root / "lib/shapes2")  # a directory renamed
+        h.engine.files_changed(["lib/shapes", "lib/shapes2"])
+        await h.engine.wait_idle()
+        write(h.cfg, "parts/gears/g.py", "g = 1\n")  # a directory moved in
+        h.engine.files_changed(["parts/gears"])
+        await h.engine.wait_idle()
+        shutil.move(root / "lib/shapes2", elsewhere)  # and one moved out
+        h.engine.files_changed(["lib/shapes2"])
+        await h.engine.wait_idle()
+
+    h.play(body)
+    reported = [
+        ["lib/shapes/size.py", "lib/shapes2/size.py"],
+        ["parts/gears/g.py"],
+        ["lib/shapes2/size.py"],
+    ]
+    assert [d["files"] for d in h.named("file_changed")] == reported
+    assert [s["trigger"]["files"] for s in h.store.summaries()[1:]] == reported
+    assert statuses(h.latest()) == {
+        LIB: "unchanged", A: "unchanged", B: "unchanged", "lib/shapes2/size.py": "deleted",
+        "parts/gears/g.py": "unchanged",
+    }  # fmt: skip
 
 
 @pytest.mark.parametrize("extra, peak", [("", 2), ('[capture]\noutputs = ["out/*.stl"]', 1)])
@@ -744,7 +950,8 @@ def test_read_only(project, fake):
 
     h.play(body)
     assert (h.events, fake.runs, h.store.latest_seq) == ([], [], 0)
-    assert h.engine.session()["read_only"] is True
+    assert h.engine.session()["read_only"] is True and h.engine.session()["watching"] == []
+    assert sorted(p.name for p in h.store.directory.iterdir()) == ["blobs", "logs", "snapshots"]
 
 
 # ---- real subprocesses ---------------------------------------------------------------------
@@ -860,7 +1067,7 @@ def test_a_subscriber_that_falls_behind_is_dropped_and_close_ends_all(monkeypatc
         slow, fast = bus.subscribe(), bus.subscribe()
         seen = []
         for i in range(5):
-            bus.publish("build_log", {"i": i})
+            bus.publish("status", {"i": i})
             seen.append(fast.get_nowait()[2])
         assert seen == [{"i": i} for i in range(5)]
         assert slow.qsize() == 1 and slow.get_nowait() is CLOSED

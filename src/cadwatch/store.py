@@ -22,6 +22,8 @@ logger = logging.getLogger("cadwatch")
 BLOB_EXTS = ("glb", "src")
 HEX64 = re.compile(r"[0-9a-f]{64}")
 SNAPSHOT_FILE = re.compile(r"([0-9]{6,})\.json")
+# a "\ud800" escape, or the same lone surrogate as raw bytes, which json.loads lets through
+SURROGATE = re.compile(rb"\\u[dD][89a-fA-F]|\xed[\xa0-\xbf]")
 TMP_PREFIX = ".tmp-"
 
 SUMMARY_KEYS = (
@@ -67,8 +69,8 @@ class Store:
         for seq in seqs:
             path = self._snapshot_path(seq)
             try:
-                self._index[seq] = summary(json.loads(path.read_bytes()))
-            except (OSError, ValueError, KeyError, TypeError) as e:
+                self._index[seq] = summary(_load(path.read_bytes()))
+            except (OSError, ValueError, KeyError, TypeError, RecursionError) as e:
                 logger.warning("skipping unreadable snapshot %s: %s", path, e)
 
     @property
@@ -117,12 +119,14 @@ class Store:
         if seq != self._latest + 1:
             raise ValueError(f"snapshot seq must be {self._latest + 1}, got {seq!r}")
         # a missing key or an unserialisable value fails here, before anything is written
-        row = summary(snapshot)
+        summary(snapshot)
         data = json.dumps(snapshot, ensure_ascii=False, separators=(",", ":"))
         # "replace": a lone surrogate (say, from an undecodable file name) must not lose the build
+        encoded = data.encode("utf-8", "replace")
         _write_atomic(self._log_path(seq), log.encode("utf-8", "replace"))
-        _write_atomic(self._snapshot_path(seq), data.encode("utf-8", "replace"))
-        self._index[seq] = row
+        _write_atomic(self._snapshot_path(seq), encoded)
+        # what was written, not `row`: a surrogate left in the index fails every UTF-8 response
+        self._index[seq] = summary(json.loads(encoded))
         self._latest = seq
 
     def snapshot(self, seq: int) -> dict | None:
@@ -130,8 +134,8 @@ class Store:
         if seq not in self._index:
             return None
         try:
-            return json.loads(self._snapshot_path(seq).read_bytes())
-        except (OSError, ValueError):
+            return _load(self._snapshot_path(seq).read_bytes())
+        except (OSError, ValueError, RecursionError):
             return None
 
     def log(self, seq: int) -> str | None:
@@ -186,6 +190,14 @@ class Store:
 
     def _log_path(self, seq: int) -> Path:
         return self._logs / f"{seq:06d}.log"
+
+
+def _load(raw: bytes):
+    """json.loads, with each lone surrogate replaced by "?", as write_snapshot does."""
+    data = json.loads(raw)
+    if SURROGATE.search(raw):  # never in a file written here, only in a foreign one
+        data = json.loads(json.dumps(data, ensure_ascii=False).encode("utf-8", "replace"))
+    return data
 
 
 def _write_atomic(path: Path, data: bytes) -> None:

@@ -7,6 +7,7 @@ import json
 from collections.abc import Callable
 
 QUEUE_MAX = 2000  # events a client may fall behind before it is dropped
+LOG_RESERVE = 100  # queue slots build_log lines leave free for the events a client must get
 CLOSED = None  # queue sentinel: the stream is over
 
 
@@ -38,6 +39,8 @@ class EventBus:
         for listener in self.listeners:
             listener(*event)
         for queue in list(self._subscribers):
+            if name == "build_log" and queue.qsize() >= queue.maxsize - LOG_RESERVE:
+                continue  # skipped, not dropped: the whole log is at /api/snapshots/{seq}/log
             if queue.full():
                 # Too slow to keep up: end its stream. The client reconnects and resyncs over HTTP.
                 self._drop(queue)
