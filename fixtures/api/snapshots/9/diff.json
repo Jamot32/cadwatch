@@ -1,0 +1,13 @@
+{
+  "from": 8,
+  "to": 9,
+  "files": [
+    {
+      "path": "parts/bracket.py",
+      "status": "modified",
+      "added": 16,
+      "removed": 1,
+      "unified": "--- a/parts/bracket.py\n+++ b/parts/bracket.py\n@@ -21,6 +21,12 @@\n wall_thickness = 5\n wall_x = (length - wall_width) / 2\n wall_y = width - 1 - wall_thickness\n+\n+# NEMA 17 face on the wall: a bore for the centring boss, M3 holes on a 31 mm square\n+motor_z = 25  # motor axis, above the plate\n+bore_d = 22\n+motor_hole_d = 3.2\n+motor_hole_pitch = 31\n \n # Ribs bracing the wall, 1 mm in from its ends\n rib_thickness = 4\n@@ -50,8 +56,17 @@\n         slot(length / 2, width / 2, slot_length, slot_width),\n     ],\n )\n+wall_holes = [\n+    hole(wall_width / 2, motor_z, bore_d),\n+    *four_holes(wall_width / 2, motor_z, motor_hole_pitch, motor_hole_pitch, motor_hole_d),\n+]\n # modelled flat like the plate, then stood up on it\n-wall = place(upright(plate(wall_width, wall_height, wall_thickness)), wall_x, wall_y, thickness)\n+wall = place(\n+    upright(plate(wall_width, wall_height, wall_thickness, cutouts=wall_holes)),\n+    wall_x,\n+    wall_y,\n+    thickness,\n+)\n rib = gusset(rib_thickness, rib_depth, rib_height)\n ribs = [\n     place(rib, x, wall_y - rib_depth, thickness)\n"
+    }
+  ]
+}

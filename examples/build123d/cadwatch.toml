@@ -1,0 +1,11 @@
+[project]
+name = "bracket"
+
+[watch]
+paths = ["parts/**/*.py"]
+
+[build]
+entries = ["parts/*.py"]
+# "python" must be the interpreter that has build123d installed: activate that
+# environment first, or put the full path to its python here.
+command = ["python", "{entry}"]

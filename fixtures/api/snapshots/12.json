@@ -1,0 +1,228 @@
+{
+  "seq": 12,
+  "created_at": "2026-01-01T12:00:22.134Z",
+  "status": "ok",
+  "duration_ms": 134,
+  "trigger": {
+    "kind": "demo",
+    "files": [
+      "parts/bracket.py"
+    ],
+    "commit": null
+  },
+  "geometry_changed": true,
+  "part_count": 2,
+  "changed_parts": [
+    "bracket"
+  ],
+  "step_count": 4,
+  "note": "Final touches: opening the bore to 22.5 mm and the motor holes to 3.4 mm so the motor drops in without force, and thickening the ribs to 5 mm.",
+  "error_summary": null,
+  "diffstat": {
+    "added": 3,
+    "removed": 3
+  },
+  "parts": [
+    {
+      "name": "bracket",
+      "entry": "parts/bracket.py",
+      "hash": "92d8094bf0fda39d07917f90f94abef2f8a07459787bc177de167f60a1fbf9b5",
+      "url": "/api/blobs/92d8094bf0fda39d07917f90f94abef2f8a07459787bc177de167f60a1fbf9b5.glb",
+      "color": "#d9a441",
+      "changed": true,
+      "stale": false,
+      "stats": {
+        "triangles": 2104,
+        "bbox_mm": {
+          "min": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "max": [
+            80.0,
+            60.0,
+            59.0
+          ]
+        },
+        "volume_mm3": 36972.147132708225,
+        "watertight": true
+      }
+    },
+    {
+      "name": "motor",
+      "entry": "parts/bracket.py",
+      "hash": "6349c87d854f837425bdbc24c7b4432467fbd1c556c263b72b45fe5df01896dd",
+      "url": "/api/blobs/6349c87d854f837425bdbc24c7b4432467fbd1c556c263b72b45fe5df01896dd.glb",
+      "color": "#5b6270",
+      "changed": false,
+      "stale": false,
+      "stats": {
+        "triangles": 396,
+        "bbox_mm": {
+          "min": [
+            19.0,
+            33.0,
+            15.0
+          ],
+          "max": [
+            61.0,
+            99.0,
+            57.0
+          ]
+        },
+        "volume_mm3": 71787.99039264499,
+        "watertight": true
+      }
+    }
+  ],
+  "steps": [
+    {
+      "index": 0,
+      "label": "base plate",
+      "entry": "parts/bracket.py",
+      "parts": [
+        {
+          "name": "part",
+          "entry": "parts/bracket.py",
+          "hash": "9d2b11a9fbb2a07e2b274158cdaef77cb449f29b66a1d83f2c2e205c691e10d3",
+          "url": "/api/blobs/9d2b11a9fbb2a07e2b274158cdaef77cb449f29b66a1d83f2c2e205c691e10d3.glb",
+          "color": null,
+          "changed": false,
+          "stale": false,
+          "stats": {
+            "triangles": 12,
+            "bbox_mm": {
+              "min": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "max": [
+                80.0,
+                60.0,
+                5.0
+              ]
+            },
+            "volume_mm3": 24000.0,
+            "watertight": true
+          }
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "label": "mounting holes",
+      "entry": "parts/bracket.py",
+      "parts": [
+        {
+          "name": "part",
+          "entry": "parts/bracket.py",
+          "hash": "d545cba09c9e6667635c5f76af711b5301be2a8af268d4293a4c63d63717f9a0",
+          "url": "/api/blobs/d545cba09c9e6667635c5f76af711b5301be2a8af268d4293a4c63d63717f9a0.glb",
+          "color": null,
+          "changed": false,
+          "stale": false,
+          "stats": {
+            "triangles": 1048,
+            "bbox_mm": {
+              "min": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "max": [
+                80.0,
+                60.0,
+                5.0
+              ]
+            },
+            "volume_mm3": 22635.579637909424,
+            "watertight": true
+          }
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "label": "upright",
+      "entry": "parts/bracket.py",
+      "parts": [
+        {
+          "name": "part",
+          "entry": "parts/bracket.py",
+          "hash": "acbb953bdc9d99890ed821c436380676f85db0679a31491edb5d4fd116d8775b",
+          "url": "/api/blobs/acbb953bdc9d99890ed821c436380676f85db0679a31491edb5d4fd116d8775b.glb",
+          "color": null,
+          "changed": false,
+          "stale": false,
+          "stats": {
+            "triangles": 2088,
+            "bbox_mm": {
+              "min": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "max": [
+                80.0,
+                60.0,
+                59.0
+              ]
+            },
+            "volume_mm3": 33972.147132708225,
+            "watertight": true
+          }
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "label": "ribs",
+      "entry": "parts/bracket.py",
+      "parts": [
+        {
+          "name": "part",
+          "entry": "parts/bracket.py",
+          "hash": "92d8094bf0fda39d07917f90f94abef2f8a07459787bc177de167f60a1fbf9b5",
+          "url": "/api/blobs/92d8094bf0fda39d07917f90f94abef2f8a07459787bc177de167f60a1fbf9b5.glb",
+          "color": null,
+          "changed": false,
+          "stale": false,
+          "stats": {
+            "triangles": 2104,
+            "bbox_mm": {
+              "min": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "max": [
+                80.0,
+                60.0,
+                59.0
+              ]
+            },
+            "volume_mm3": 36972.147132708225,
+            "watertight": true
+          }
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "path": "parts/bracket.py",
+      "status": "modified",
+      "hash": "acb73f995905aebc62ce4820d4c4ea411641c6d0ca2318543a6b667b42db5c4b"
+    }
+  ],
+  "notes": [
+    {
+      "at": "2026-01-01T12:00:22.000Z",
+      "author": "agent",
+      "text": "Final touches: opening the bore to 22.5 mm and the motor holes to 3.4 mm so the motor drops in without force, and thickening the ribs to 5 mm."
+    }
+  ],
+  "error": null
+}

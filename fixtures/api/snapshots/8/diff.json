@@ -1,0 +1,13 @@
+{
+  "from": 7,
+  "to": 8,
+  "files": [
+    {
+      "path": "parts/bracket.py",
+      "status": "modified",
+      "added": 20,
+      "removed": 9,
+      "unified": "--- a/parts/bracket.py\n+++ b/parts/bracket.py\n@@ -11,6 +11,9 @@\n width = 60\n thickness = 5\n hole_d = 5.5  # M5 clearance: 2020 extrusion takes M5 T-nuts\n+hole_inset = 8  # from each edge\n+slot_length = 24  # cable slot for the motor lead\n+slot_width = 8\n \n # Upright wall the motor bolts to, 1 mm in from the back edge\n wall_width = 50\n@@ -23,6 +26,17 @@\n rib_thickness = 4\n rib_depth = 20\n rib_height = 30\n+rib_inset = 1\n+\n+\n+def four_holes(x, y, x_pitch, y_pitch, diameter):\n+    \"\"\"Four holes on an x_pitch by y_pitch rectangle centred at (x, y).\"\"\"\n+    return [\n+        hole(x + dx * x_pitch / 2, y + dy * y_pitch / 2, diameter)\n+        for dy in (-1, 1)\n+        for dx in (-1, 1)\n+    ]\n+\n \n blank = plate(length, width, thickness)\n base = plate(\n@@ -30,21 +44,18 @@\n     width,\n     thickness,\n     cutouts=[\n-        # M5 clearance holes, 8 mm in from each corner\n-        hole(8, 8, hole_d),\n-        hole(length - 8, 8, hole_d),\n-        hole(8, width - 8, hole_d),\n-        hole(length - 8, width - 8, hole_d),\n-        # cable slot for the motor lead\n-        slot(length / 2, width / 2, 24, 8),\n+        *four_holes(\n+            length / 2, width / 2, length - 2 * hole_inset, width - 2 * hole_inset, hole_d\n+        ),\n+        slot(length / 2, width / 2, slot_length, slot_width),\n     ],\n )\n # modelled flat like the plate, then stood up on it\n wall = place(upright(plate(wall_width, wall_height, wall_thickness)), wall_x, wall_y, thickness)\n rib = gusset(rib_thickness, rib_depth, rib_height)\n ribs = [\n-    place(rib, wall_x + 1, wall_y - rib_depth, thickness),\n-    place(rib, wall_x + wall_width - 1 - rib_thickness, wall_y - rib_depth, thickness),\n+    place(rib, x, wall_y - rib_depth, thickness)\n+    for x in (wall_x + rib_inset, wall_x + wall_width - rib_inset - rib_thickness)\n ]\n bracket = combine(base, wall, *ribs)\n \n"
+    }
+  ]
+}

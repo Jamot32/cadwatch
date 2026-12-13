@@ -1,0 +1,13 @@
+{
+  "from": 3,
+  "to": 4,
+  "files": [
+    {
+      "path": "parts/bracket.py",
+      "status": "modified",
+      "added": 5,
+      "removed": 5,
+      "unified": "--- a/parts/bracket.py\n+++ b/parts/bracket.py\n@@ -16,11 +16,11 @@\n     width,\n     thickness,\n     cutouts=[\n-        # M4 clearance holes, 8 mm in from each corner\n-        hole(8, 8, 4.5),\n-        hole(length - 8, 8, 4.5),\n-        hole(8, width - 8, 4.5),\n-        hole(length - 8, width - 8, 4.5),\n+        # M5 clearance holes, 8 mm in from each corner\n+        hole(8, 8, hole_d),\n+        hole(length - 8, 8, hole_d),\n+        hole(8, width - 8, hole_d),\n+        hole(length - 8, width - 8, hole_d),\n         # cable slot for the motor lead\n         slot(length / 2, width / 2, 24, 8),\n     ],\n"
+    }
+  ]
+}

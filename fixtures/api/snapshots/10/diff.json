@@ -1,0 +1,13 @@
+{
+  "from": 9,
+  "to": 10,
+  "files": [
+    {
+      "path": "parts/bracket.py",
+      "status": "modified",
+      "added": 18,
+      "removed": 1,
+      "unified": "--- a/parts/bracket.py\n+++ b/parts/bracket.py\n@@ -1,5 +1,5 @@\n # Motor bracket: holds a NEMA 17 stepper motor on 2020 aluminium extrusion.\n-from cadwatch.demokit import combine, gusset, hole, place, plate, slot, upright\n+from cadwatch.demokit import box, combine, gusset, hole, place, plate, rod, slot, upright\n \n try:\n     from cadwatch_capture import show, step\n@@ -33,6 +33,13 @@\n rib_depth = 20\n rib_height = 30\n rib_inset = 1\n+\n+# Dummy NEMA 17 to check clearances, flat against the back of the wall\n+motor_size = 42\n+motor_length = 40\n+boss_d = 22\n+shaft_d = 5\n+shaft_length = 24\n \n \n def four_holes(x, y, x_pitch, y_pitch, diameter):\n@@ -79,3 +86,13 @@\n step(\"upright\", combine(base, wall))\n step(\"ribs\", bracket)\n show(bracket, name=\"bracket\", color=\"#d9a441\")\n+\n+axis_x, axis_z = length / 2, thickness + motor_z\n+motor_y = wall_y + wall_thickness\n+body = box(motor_size, motor_length, motor_size)\n+motor = combine(\n+    place(body, axis_x - motor_size / 2, motor_y, axis_z - motor_size / 2),\n+    place(rod(boss_d, 2), axis_x, motor_y - 2, axis_z),\n+    place(rod(shaft_d, shaft_length), axis_x, motor_y - 2 - shaft_length, axis_z),\n+)\n+show(motor, name=\"motor\", color=\"#5b6270\")\n"
+    }
+  ]
+}

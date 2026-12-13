@@ -29,9 +29,10 @@ The backend runs each entry script with these environment variables:
 
 ```python
 from cadwatch_capture import show, step, note
-show(obj, name=None, color=None)   # a final part; names default to "part", "part-2", ...
-step(label, obj, name=None)        # an intermediate state, kept in call order
-note(text)                         # a note attached to this build's snapshot
+
+show(obj, name=None, color=None)  # a final part; names default to "part", "part-2", ...
+step(label, obj, name=None)  # an intermediate state, kept in call order
+note(text)  # a note attached to this build's snapshot
 ```
 
 - All three do nothing when `CADWATCH_CAPTURE_DIR` is unset, so scripts still run on their own.

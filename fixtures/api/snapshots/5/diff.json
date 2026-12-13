@@ -1,0 +1,13 @@
+{
+  "from": 4,
+  "to": 5,
+  "files": [
+    {
+      "path": "parts/bracket.py",
+      "status": "modified",
+      "added": 1,
+      "removed": 0,
+      "unified": "--- a/parts/bracket.py\n+++ b/parts/bracket.py\n@@ -10,6 +10,7 @@\n length = 80\n width = 60\n thickness = 5\n+hole_d = 5.5  # M5 clearance: 2020 extrusion takes M5 T-nuts\n \n base = plate(\n     length,\n"
+    }
+  ]
+}

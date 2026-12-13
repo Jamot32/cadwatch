@@ -1,0 +1,228 @@
+{
+  "seq": 10,
+  "created_at": "2026-01-01T12:00:18.135Z",
+  "status": "ok",
+  "duration_ms": 135,
+  "trigger": {
+    "kind": "demo",
+    "files": [
+      "parts/bracket.py"
+    ],
+    "commit": null
+  },
+  "geometry_changed": true,
+  "part_count": 2,
+  "changed_parts": [
+    "motor"
+  ],
+  "step_count": 4,
+  "note": "Adding a dummy NEMA 17 as a separate grey part, to check that its body clears the plate and its shaft clears the ribs.",
+  "error_summary": null,
+  "diffstat": {
+    "added": 18,
+    "removed": 1
+  },
+  "parts": [
+    {
+      "name": "bracket",
+      "entry": "parts/bracket.py",
+      "hash": "286c2838c7390464052db744d800490f3378e2596196e26e0c7aab681d0b3af5",
+      "url": "/api/blobs/286c2838c7390464052db744d800490f3378e2596196e26e0c7aab681d0b3af5.glb",
+      "color": "#d9a441",
+      "changed": false,
+      "stale": false,
+      "stats": {
+        "triangles": 2104,
+        "bbox_mm": {
+          "min": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "max": [
+            80.0,
+            60.0,
+            53.0
+          ]
+        },
+        "volume_mm3": 34979.94872905084,
+        "watertight": true
+      }
+    },
+    {
+      "name": "motor",
+      "entry": "parts/bracket.py",
+      "hash": "93ef9ab407b49dc5992b6de81ac5f925fc7323c45c42d4e0b17f774fe8b1f12b",
+      "url": "/api/blobs/93ef9ab407b49dc5992b6de81ac5f925fc7323c45c42d4e0b17f774fe8b1f12b.glb",
+      "color": "#5b6270",
+      "changed": true,
+      "stale": false,
+      "stats": {
+        "triangles": 396,
+        "bbox_mm": {
+          "min": [
+            19.0,
+            33.0,
+            9.0
+          ],
+          "max": [
+            61.0,
+            99.0,
+            51.0
+          ]
+        },
+        "volume_mm3": 71787.99038072399,
+        "watertight": true
+      }
+    }
+  ],
+  "steps": [
+    {
+      "index": 0,
+      "label": "base plate",
+      "entry": "parts/bracket.py",
+      "parts": [
+        {
+          "name": "part",
+          "entry": "parts/bracket.py",
+          "hash": "9d2b11a9fbb2a07e2b274158cdaef77cb449f29b66a1d83f2c2e205c691e10d3",
+          "url": "/api/blobs/9d2b11a9fbb2a07e2b274158cdaef77cb449f29b66a1d83f2c2e205c691e10d3.glb",
+          "color": null,
+          "changed": false,
+          "stale": false,
+          "stats": {
+            "triangles": 12,
+            "bbox_mm": {
+              "min": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "max": [
+                80.0,
+                60.0,
+                5.0
+              ]
+            },
+            "volume_mm3": 24000.0,
+            "watertight": true
+          }
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "label": "mounting holes",
+      "entry": "parts/bracket.py",
+      "parts": [
+        {
+          "name": "part",
+          "entry": "parts/bracket.py",
+          "hash": "d545cba09c9e6667635c5f76af711b5301be2a8af268d4293a4c63d63717f9a0",
+          "url": "/api/blobs/d545cba09c9e6667635c5f76af711b5301be2a8af268d4293a4c63d63717f9a0.glb",
+          "color": null,
+          "changed": false,
+          "stale": false,
+          "stats": {
+            "triangles": 1048,
+            "bbox_mm": {
+              "min": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "max": [
+                80.0,
+                60.0,
+                5.0
+              ]
+            },
+            "volume_mm3": 22635.579637909424,
+            "watertight": true
+          }
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "label": "upright",
+      "entry": "parts/bracket.py",
+      "parts": [
+        {
+          "name": "part",
+          "entry": "parts/bracket.py",
+          "hash": "c465d2908782b130718dc050ba7becdbca7e355d0bf2f899db7eb6b9a9d9d01e",
+          "url": "/api/blobs/c465d2908782b130718dc050ba7becdbca7e355d0bf2f899db7eb6b9a9d9d01e.glb",
+          "color": null,
+          "changed": false,
+          "stale": false,
+          "stats": {
+            "triangles": 2088,
+            "bbox_mm": {
+              "min": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "max": [
+                80.0,
+                60.0,
+                53.0
+              ]
+            },
+            "volume_mm3": 32579.94872905084,
+            "watertight": true
+          }
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "label": "ribs",
+      "entry": "parts/bracket.py",
+      "parts": [
+        {
+          "name": "part",
+          "entry": "parts/bracket.py",
+          "hash": "286c2838c7390464052db744d800490f3378e2596196e26e0c7aab681d0b3af5",
+          "url": "/api/blobs/286c2838c7390464052db744d800490f3378e2596196e26e0c7aab681d0b3af5.glb",
+          "color": null,
+          "changed": false,
+          "stale": false,
+          "stats": {
+            "triangles": 2104,
+            "bbox_mm": {
+              "min": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "max": [
+                80.0,
+                60.0,
+                53.0
+              ]
+            },
+            "volume_mm3": 34979.94872905084,
+            "watertight": true
+          }
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "path": "parts/bracket.py",
+      "status": "modified",
+      "hash": "d773bbc17a6d7c25a59b706ac2601f90139b1a79e95339d63636ba7c960ca7fd"
+    }
+  ],
+  "notes": [
+    {
+      "at": "2026-01-01T12:00:18.000Z",
+      "author": "agent",
+      "text": "Adding a dummy NEMA 17 as a separate grey part, to check that its body clears the plate and its shaft clears the ribs."
+    }
+  ],
+  "error": null
+}

@@ -1,0 +1,19 @@
+{
+  "contract": 1,
+  "app_version": "0.1.0",
+  "project": "cadwatch-demo",
+  "root": "/home/user/cadwatch-demo",
+  "read_only": false,
+  "status": "idle",
+  "build": null,
+  "watching": [
+    "parts/**/*.py",
+    "parts/*.py"
+  ],
+  "entries": [
+    "parts/bracket.py"
+  ],
+  "latest_seq": 12,
+  "units": "mm",
+  "up_axis": "+Z"
+}

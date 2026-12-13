@@ -1,0 +1,13 @@
+{
+  "from": 10,
+  "to": 11,
+  "files": [
+    {
+      "path": "parts/bracket.py",
+      "status": "modified",
+      "added": 2,
+      "removed": 2,
+      "unified": "--- a/parts/bracket.py\n+++ b/parts/bracket.py\n@@ -17,13 +17,13 @@\n \n # Upright wall the motor bolts to, 1 mm in from the back edge\n wall_width = 50\n-wall_height = 48\n+wall_height = 54\n wall_thickness = 5\n wall_x = (length - wall_width) / 2\n wall_y = width - 1 - wall_thickness\n \n # NEMA 17 face on the wall: a bore for the centring boss, M3 holes on a 31 mm square\n-motor_z = 25  # motor axis, above the plate\n+motor_z = 31  # motor axis, above the plate\n bore_d = 22\n motor_hole_d = 3.2\n motor_hole_pitch = 31\n"
+    }
+  ]
+}

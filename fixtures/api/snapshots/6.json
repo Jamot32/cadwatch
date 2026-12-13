@@ -1,0 +1,169 @@
+{
+  "seq": 6,
+  "created_at": "2026-01-01T12:00:10.127Z",
+  "status": "ok",
+  "duration_ms": 127,
+  "trigger": {
+    "kind": "demo",
+    "files": [
+      "parts/bracket.py"
+    ],
+    "commit": null
+  },
+  "geometry_changed": true,
+  "part_count": 1,
+  "changed_parts": [
+    "bracket"
+  ],
+  "step_count": 3,
+  "note": "Adding the 50 x 48 mm upright wall that the motor bolts to, and recording each stage with step() so the viewer shows the build order.",
+  "error_summary": null,
+  "diffstat": {
+    "added": 16,
+    "removed": 2
+  },
+  "parts": [
+    {
+      "name": "bracket",
+      "entry": "parts/bracket.py",
+      "hash": "8a1716b0461766cf91acda57bc3408eefa154f3ebcb2cb270180ff61ef9a3704",
+      "url": "/api/blobs/8a1716b0461766cf91acda57bc3408eefa154f3ebcb2cb270180ff61ef9a3704.glb",
+      "color": "#d9a441",
+      "changed": true,
+      "stale": false,
+      "stats": {
+        "triangles": 1060,
+        "bbox_mm": {
+          "min": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "max": [
+            80.0,
+            60.0,
+            53.0
+          ]
+        },
+        "volume_mm3": 34635.579637909424,
+        "watertight": true
+      }
+    }
+  ],
+  "steps": [
+    {
+      "index": 0,
+      "label": "base plate",
+      "entry": "parts/bracket.py",
+      "parts": [
+        {
+          "name": "part",
+          "entry": "parts/bracket.py",
+          "hash": "9d2b11a9fbb2a07e2b274158cdaef77cb449f29b66a1d83f2c2e205c691e10d3",
+          "url": "/api/blobs/9d2b11a9fbb2a07e2b274158cdaef77cb449f29b66a1d83f2c2e205c691e10d3.glb",
+          "color": null,
+          "changed": false,
+          "stale": false,
+          "stats": {
+            "triangles": 12,
+            "bbox_mm": {
+              "min": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "max": [
+                80.0,
+                60.0,
+                5.0
+              ]
+            },
+            "volume_mm3": 24000.0,
+            "watertight": true
+          }
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "label": "mounting holes",
+      "entry": "parts/bracket.py",
+      "parts": [
+        {
+          "name": "part",
+          "entry": "parts/bracket.py",
+          "hash": "d545cba09c9e6667635c5f76af711b5301be2a8af268d4293a4c63d63717f9a0",
+          "url": "/api/blobs/d545cba09c9e6667635c5f76af711b5301be2a8af268d4293a4c63d63717f9a0.glb",
+          "color": null,
+          "changed": false,
+          "stale": false,
+          "stats": {
+            "triangles": 1048,
+            "bbox_mm": {
+              "min": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "max": [
+                80.0,
+                60.0,
+                5.0
+              ]
+            },
+            "volume_mm3": 22635.579637909424,
+            "watertight": true
+          }
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "label": "upright",
+      "entry": "parts/bracket.py",
+      "parts": [
+        {
+          "name": "part",
+          "entry": "parts/bracket.py",
+          "hash": "8a1716b0461766cf91acda57bc3408eefa154f3ebcb2cb270180ff61ef9a3704",
+          "url": "/api/blobs/8a1716b0461766cf91acda57bc3408eefa154f3ebcb2cb270180ff61ef9a3704.glb",
+          "color": null,
+          "changed": false,
+          "stale": false,
+          "stats": {
+            "triangles": 1060,
+            "bbox_mm": {
+              "min": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "max": [
+                80.0,
+                60.0,
+                53.0
+              ]
+            },
+            "volume_mm3": 34635.579637909424,
+            "watertight": true
+          }
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "path": "parts/bracket.py",
+      "status": "modified",
+      "hash": "14b30b4be683ee6b3081fe7160fa4e284b1e5980866dcf73b601a247898f3a04"
+    }
+  ],
+  "notes": [
+    {
+      "at": "2026-01-01T12:00:10.000Z",
+      "author": "agent",
+      "text": "Adding the 50 x 48 mm upright wall that the motor bolts to, and recording each stage with step() so the viewer shows the build order."
+    }
+  ],
+  "error": null
+}

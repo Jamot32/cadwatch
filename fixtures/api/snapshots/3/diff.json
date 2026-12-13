@@ -1,0 +1,13 @@
+{
+  "from": 2,
+  "to": 3,
+  "files": [
+    {
+      "path": "parts/bracket.py",
+      "status": "modified",
+      "added": 3,
+      "removed": 1,
+      "unified": "--- a/parts/bracket.py\n+++ b/parts/bracket.py\n@@ -1,5 +1,5 @@\n # Motor bracket: holds a NEMA 17 stepper motor on 2020 aluminium extrusion.\n-from cadwatch.demokit import hole, plate\n+from cadwatch.demokit import hole, plate, slot\n \n try:\n     from cadwatch_capture import show, step\n@@ -21,6 +21,8 @@\n         hole(length - 8, 8, 4.5),\n         hole(8, width - 8, 4.5),\n         hole(length - 8, width - 8, 4.5),\n+        # cable slot for the motor lead\n+        slot(length / 2, width / 2, 24, 8),\n     ],\n )\n \n"
+    }
+  ]
+}

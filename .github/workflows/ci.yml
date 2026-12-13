@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20  # a hung server or subprocess test should not hold a runner for hours
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -e ".[dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: pytest
+      # last, so the stub UI cannot change what the tests see: the wheel must bundle a built UI
+      - name: The wheel bundles web/dist and the capture shim
+        shell: bash
+        run: |
+          mkdir -p web/dist && [ -f web/dist/index.html ] || echo '<!doctype html><title>stub</title>' > web/dist/index.html
+          python -m pip wheel . --no-deps -w wheelhouse
+          python - <<'EOF'
+          import glob, zipfile
+          names = zipfile.ZipFile(glob.glob("wheelhouse/cadwatch-*.whl")[0]).namelist()
+          for wanted in ("cadwatch/static/index.html", "cadwatch/shim/cadwatch_capture.py"):
+              assert wanted in names, f"{wanted} is missing from the wheel"
+          EOF
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # hashFiles is not available in a job-level "if", only in step-level ones (GitHub docs,
+      # "Contexts reference", context availability), so each step is gated on web/package.json.
+      - if: hashFiles('web/package.json') != ''
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - if: hashFiles('web/package.json') != ''
+        working-directory: web
+        run: npm ci && npm run build

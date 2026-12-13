@@ -1,0 +1,11 @@
+[project]
+name = "flange"
+
+[watch]
+paths = ["parts/**/*.py"]
+
+[build]
+entries = ["parts/*.py"]
+# "python" must be the interpreter that has CadQuery installed: activate that
+# environment first, or put the full path to its python here.
+command = ["python", "{entry}"]
