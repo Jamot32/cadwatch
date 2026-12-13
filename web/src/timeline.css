@@ -1,0 +1,133 @@
+.timeline {
+  position:relative; flex:none; background:var(--panel); border-top:1px solid var(--border);
+  padding:12px 20px max(env(safe-area-inset-bottom), 12px);
+}
+.transport, .transport>span, .tick-info>div, .steps, .steps>*, .live, .latest {
+  display:flex; align-items:center;
+}
+.transport { gap:4px; min-height:34px }
+.transport .divider { margin:0 12px }
+.transport .icon-btn { width:32px; height:32px }
+.transport .icon-btn svg { width:17px; height:17px }
+.transport .icon-btn:nth-child(-n+4) svg { fill:currentColor }
+.transport .play { background:var(--text); color:var(--bg); border-radius:50%; margin:0 4px }
+.transport .play:hover { background:var(--accent); color:var(--ink) }
+.transport .play svg { width:15px; height:15px }
+.transport .rec svg { width:15px; height:15px; stroke-width:2 }
+.transport .on, .transport .on:hover { color:var(--danger); background:var(--danger-tint) }
+.transport .on svg { fill:currentColor }
+.transport .spacing { width:auto; padding:0 8px; gap:8px; font-size:12px; font-weight:500 }
+.transport .sequence { font-size:13px; color:var(--subtle); gap:6px; white-space:pre }
+.sequence strong { color:var(--text); font-weight:500 }
+.stamp { font-size:12px; color:var(--muted); margin:0 14px }
+.stamp:before { content:'·'; margin-right:14px }
+.status { font-family:var(--mono); display:inline-flex; align-items:center; gap:4px; font-size:12px }
+.status svg { width:15px; height:15px; stroke-width:2.2 }
+.status.ok,.plus { color:var(--success) }
+.status.error,.minus { color:var(--danger) }
+.live,.latest {
+  height:28px; border-radius:20px; margin-left:12px; padding:0 12px; gap:6px;
+  color:var(--accent); border:1px solid var(--accent); font-size:12px; font-weight:600; white-space:nowrap;
+}
+.live:hover { background:var(--tint) }
+.live.filled { color:var(--ink); background:var(--accent); font-weight:750; letter-spacing:.05em }
+.live svg { stroke-width:2 }
+.latest { color:var(--text); border-color:var(--line) }
+.latest:enabled:hover { background:var(--hover) }
+.select.speed { margin-left:4px }
+.speed select { width:66px; text-align:center; font-family:var(--mono); font-size:13px }
+.ruler {
+  position:relative; margin:6px 16px 0; height:66px; cursor:ew-resize;
+  touch-action:none; user-select:none; border-radius:3px;
+}
+.ruler:before { position:absolute; content:''; inset:0 -16px }
+.rail { position:absolute; height:1px; background:var(--line); left:0; right:0; top:31px }
+.rail:after {
+  content:''; position:absolute; inset:-2px 0; opacity:.95;
+  background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px var(--minor));
+}
+.tick { position:absolute; height:100%; width:0; pointer-events:none; display:flex; flex-direction:column; align-items:center }
+.tick-icons { position:absolute; display:flex; top:0; height:14px; gap:2px }
+.tick-icons svg { width:13px; height:13px; color:var(--muted); stroke-width:2 }
+.tick-icons .lucide-flag { fill:color-mix(in srgb,var(--muted) 25%,transparent) }
+.tick .bar {
+  position:absolute; top:31px; transform:translateY(-50%); height:22px; border-radius:2px;
+  background:var(--muted); display:grid; place-items:center;
+}
+.tick.same .bar { height:10px; background:var(--subtle) }
+.tick.failed .bar { background:var(--panel); border:1.5px solid var(--danger); color:var(--danger) }
+.failed .bar svg { width:10px; height:10px; stroke-width:3 }
+.number { position:absolute; top:48px; font:11px/16px var(--mono); color:var(--subtle) }
+.tick.current,.tick.over { z-index:1 }
+.tick.over .bar { box-shadow:0 0 0 3px var(--line) }
+.tick.current .bar { outline:1px solid var(--accent); outline-offset:3px }
+.tick.current:not(.failed) .bar { background:var(--accent) }
+.tick.current .number,.tick.current svg,.tick.over .number { color:var(--accent) }
+.tick.current.failed .bar svg { color:var(--danger) }
+.tick-info {
+  position:fixed; bottom:104px; width:min(290px,94vw); z-index:4; padding:12px 16px;
+  pointer-events:none; color:var(--text); font-size:13px; line-height:1.5; overflow-wrap:anywhere;
+}
+.tick-info .mono { gap:10px; color:var(--muted); font-size:12px }
+.tick-info b { color:var(--text) }
+.tick-info .status, .tick-info .plus { margin-left:auto }
+.tick-info p { margin:8px 0 0 }
+.tick-info .files { margin-top:6px }
+.steps {
+  position:absolute; bottom:16px; left:50%; transform:translateX(-50%);
+  max-width:calc(100% - 420px); padding:4px; background:var(--float); border:1px solid var(--line);
+  border-radius:8px; font-size:12px; overflow-x:auto; scrollbar-width:thin; white-space:nowrap;
+  user-select:none; touch-action:pan-x;
+}
+.steps>span { gap:6px; color:var(--subtle); padding:0 12px 0 8px; margin-right:4px; border-right:1px solid var(--line) }
+.steps svg { width:14px; height:14px; color:var(--subtle) }
+.steps button { padding:6px 10px; color:var(--muted); border-radius:4px; font-weight:500 }
+.steps button:hover { background:var(--hover); color:var(--text) }
+.steps button[aria-pressed=true] { color:var(--accent); background:var(--tint) }
+@container viewport (max-width:980px) {
+  .steps { max-width:calc(100% - 260px); left:auto; right:16px; transform:none }
+  .steps>span { display:none }
+}
+@container viewport (max-width:670px) {
+  .steps { max-width:calc(100% - 24px); bottom:8px; left:50%; right:auto; transform:translateX(-50%) }
+  .steps button { padding:6px }
+}
+@media(max-width:960px) {
+  .timeline { padding:10px 12px max(8px,env(safe-area-inset-bottom)) }
+  .transport { gap:2px }
+  .transport .spacing span,.transport .stamp,.transport .status { display:none }
+  .transport .divider { margin:0 8px }
+  .live { margin-left:6px }
+}
+@media(max-width:660px) {
+  .transport { flex-wrap:wrap; gap:0; justify-content:space-between }
+  .transport .divider,.transport .spacer { display:none }
+  .transport .sequence { order:1; margin:4px 0 0 4px; min-width:68px; font-size:12px }
+  .transport .spacing { order:2; margin-left:auto }
+  .transport .icon-btn:has(.lucide-columns-2) { order:3 }
+  .transport .rec { order:4 }
+  .transport .live,.transport .latest { margin-left:auto }
+  .ruler { margin:4px 12px 0 }
+  .transport:after { content:''; width:100%; order:0 }
+  .transport .icon-btn:first-child, .live svg { display:none }
+  .transport .icon-btn { width:30px; height:30px }
+  .transport .play { margin:0 2px }
+  .select.speed { margin:0 }
+  .speed select { width:58px; padding-left:2px; padding-right:16px }
+  .live, .latest { font-size:11px; padding:0 8px; gap:3px }
+}
+@media(max-height:510px) {
+  .timeline { padding-top:4px; padding-bottom:4px }
+  .ruler { margin-top:0; height:48px }
+  .number,.steps>span { display:none }
+  .steps { bottom:6px }
+}
+.time-spaced { margin-inline:24px }
+.tick.failed { z-index:1 }
+.tick.current { z-index:2 }
+.tick-info .files>span:first-child, .tick-info p { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4; overflow:hidden }
+.tick-info .files span:not(:first-child) { flex:none }
+@media(max-width:660px) {
+  .time-spaced { margin-inline:24px }
+  .tick-info { bottom:124px }
+}
